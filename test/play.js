@@ -1,7 +1,7 @@
 // Plays every game with one simulated big screen and three simulated phones,
 // over a private relay on this machine. Needs Playwright with Chromium.
 // Run: cd test && npm install && npm test        (all games)
-//      npm test -- golf tennis                    (only these: lobby lang coins paint tennis golf laugh fibs museum draw reload edge)
+//      npm test -- golf tennis                    (only these: lobby lang coins paint tanks tennis golf laugh fibs museum draw reload edge)
 //      SHOTS=/some/folder npm test                (also saves screenshots there)
 const http = require('http'), fs = require('fs'), path = require('path');
 const { WebSocketServer, createWebSocketStream } = require('ws');
@@ -59,6 +59,7 @@ const want = k => !only.length || only.includes(k);
     const [ana, bartek, celia] = phones;
     await tv.waitForFunction(() => document.querySelectorAll('#who button').length === 3);
     check(true, 'three phones joined from the link in the QR code');
+    let briefed = false; const speak = l => tv.evaluate(l => __sofa.speak(l), l);
     const state = () => tv.evaluate(() => __sofa.state);
     const goLobby = async () => { if (await state() === 'end') await tv.click('#back'); };
     // whoever joined first picks the game; after a reload that can be any of them
@@ -72,6 +73,10 @@ const want = k => !only.length || only.includes(k);
       for (const p of phones) await p.click('.big:not(.go)');
       const t = Date.now(); await starter.click('.big.go');
       await tv.waitForFunction(() => __sofa.state === 'intro', null, { timeout: 30000 });
+      // the explanation stays until a player taps the button; the first moment does not count
+      await starter.waitForSelector('text="Got it, let’s play!"'); if (!briefed) { briefed = true; await tv.waitForTimeout(6000); check(await tv.evaluate(() => __sofa.state === 'intro' && __sofa.brief), 'the explanation is still there after 6 seconds'); await shot(tv, 'brief'); await shot(starter, 'phone-brief'); }
+      else await tv.waitForTimeout(1300);
+      await starter.click('text="Got it, let’s play!"'); await tv.waitForFunction(() => !__sofa.brief);
       return t;
     };
 
@@ -100,6 +105,7 @@ const want = k => !only.length || only.includes(k);
       check(await tv.isVisible('text="Gorączka monet"') && await bartek.isVisible('text="Gram!"'), 'Polish from one phone switches the big screen and the other phones');
       await shot(tv, 'lobby-pl'); await shot(ana, 'phone-lobby-pl'); await tv.click('#xmas'); await tv.waitForTimeout(300); await shot(tv, 'lobby-pl-xmas'); await tv.click('#xmas');
       await tv.click('#lang'); await ana.waitForSelector('text="I’m ready"'); check(true, 'and back to English from the big screen');
+      await play('Coin Rush'); check(await tv.isHidden('#lang') && await ana.isHidden('.foot button'), 'no language button during a game, on the big screen or a phone'); await tv.click('#quit'); await tv.waitForSelector('#lang:visible'); await ana.waitForSelector('.foot button:visible');
     }
 
     if (want('coins')) {
@@ -118,7 +124,9 @@ const want = k => !only.length || only.includes(k);
       const x1 = await tv.evaluate(() => [...__sofa.players.values()].map(p => p.x)), a = await tv.evaluate(() => [...__sofa.players.values()].map(p => p.ax));
       check(a[0] > .8 && a[1] < -.8, 'joystick steers right and left'); check(a[2] > .8, 'tilting the phone steers');
       const m = await tv.evaluate(async () => { const p = [...__sofa.players.values()][0]; let v = 0, back = 0; for (let i = 0; i < 60; i++) { v = Math.max(v, Math.hypot(p.vx, p.vy) / (p.pace || 1)); back = Math.max(back, -p.vx / (p.pace || 1)); await wait(30); } return { v, back }; });
-      check(m.v > 350 && m.v < 540 && m.back < 90, 'top speed ' + Math.round(m.v) + ' (was about 1000), speed after bouncing off the edge ' + Math.round(m.back));
+      check(m.v > 200 && m.v < 270 && m.back < 60, 'top speed ' + Math.round(m.v) + ' (was 500), speed after bouncing off the edge ' + Math.round(m.back));
+      const turn = await tv.evaluate(async () => { const g = __sofa.GAMES.coins, p = [...__sofa.players.values()][0], keep = g.step; g.step = () => {}; p.x = 800; p.y = 450; p.vx = 250; p.vy = 0; p.ax = -1; p.ay = 0; p.fx = {}; let n = 0; const t0 = g.t; while (p.vx > -225 && n < 200) { keep.call(g, 1 / 60); n++; } g.t = t0; g.step = keep; return n / 60; });
+      check(turn < .3, 'from full speed one way to 90% the other way in ' + turn.toFixed(2) + ' s');
       await shot(ana, 'phone-joystick'); await tv.evaluate(() => { const g = __sofa.GAMES.coins, p = [...__sofa.players.values()]; g.items = ['fast', 'magnet', 'dbl'].map((k, i) => ({ k, x: 300 + i * 420, y: 300, a: 1 })); p[1].fx.magnet = 5; });
       for (let i = 0; i < 20; i++) await Promise.all([ana, bartek].map(async (p, k) => { const b = await p.locator('.pad').boundingBox(), q = i * .9 + k * 2; await p.mouse.move(b.x + 100 + Math.cos(q) * 85, b.y + 200 + Math.sin(q) * 85); await p.waitForTimeout(500); }));
       await shot(tv, 'coins');
@@ -140,10 +148,10 @@ const want = k => !only.length || only.includes(k);
         const s = await tv.evaluate(() => { const g = __sofa.GAMES.paint; return { it: g.items.map(q => [q.x, q.y]), ps: [...__sofa.players.values()].map(p => [p.x, p.y, Object.keys(p.fx).join()]) }; });
         for (const [i, p] of phones.entries()) {
           const [x, y, fx] = s.ps[i]; if (fx) got.add(fx);
-          const t = s.it.sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0] || [800 + Math.random() * 900 - 450, 390]; const d = Math.hypot(t[0] - x, t[1] - y) || 1;
+          const t = s.it.sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))[0] || [1200 + Math.random() * 1400 - 700, 585]; const d = Math.hypot(t[0] - x, t[1] - y) || 1;
           await p.mouse.move(pads[i].x + 180 + (t[0] - x) / d * 60, pads[i].y + 200 + (t[1] - y) / d * 60).catch(() => {});
         }
-        if (++snap === 40) await tv.evaluate(() => { const g = __sofa.GAMES.paint; ['big', 'fast', 'bomb', 'rain', 'erase', 'ice', 'small', 'slow'].forEach((k, i) => g.items.push({ k, x: 200 + i * 170, y: 90, a: 1 })); }); if (snap === 42) await shot(tv, 'paint');
+        if (++snap === 40) await tv.evaluate(() => { const g = __sofa.GAMES.paint; ['big', 'fast', 'bomb', 'rain', 'erase', 'ice', 'small', 'slow'].forEach((k, i) => g.items.push({ k, x: 250 + i * 270, y: 130, a: 1 })); }); if (snap === 42) await shot(tv, 'paint');
         await tv.waitForTimeout(60);
       }
       for (const p of phones) await p.mouse.up();
@@ -158,6 +166,32 @@ const want = k => !only.length || only.includes(k);
       check(pw.x4 === 4 && pw.x2 === 2 && pw.ice && pw.erase && pw.slow, 'power-ups: ×2 and ×2 make ×4, freeze, eraser, slow ' + JSON.stringify(pw));
       check(rule.o[1] > rule.o[0] * 3.5 && rule.o[2] < rule.o[0] / 3 && rule.over, 'big and tiny brush sizes, painting over another colour');
       await goLobby();
+    }
+
+    if (want('tanks')) {
+      await play('Crumb Patrol'); await ana.waitForSelector('#fire'); await tv.waitForFunction(() => __sofa.GAMES.tanks.phase === 'play', null, { timeout: 20000 });
+      const box = async (p, q) => p.locator(q).boundingBox(), b = await box(ana, '.wide'); check(Math.round(b.width) === 412 && Math.round(b.height) === 915, 'upright phone: the sideways controller fills the screen');
+      // the picture is turned a quarter to the right, so for the thumb "up" is the right side of the screen
+      const pad = await box(ana, '.pad'), mid = [pad.x + pad.width / 2, pad.y + pad.height / 2], me = i => tv.evaluate(i => { const t = [...__sofa.players.values()][i].tank; return { x: t.x, y: t.y, d: t.d, go: t.go }; }, i);
+      await ana.mouse.move(...mid); await ana.mouse.down(); const go = [];
+      for (const [x, y] of [[50, 0], [0, 50], [-50, 0], [0, -50]]) { await ana.mouse.move(mid[0] + x, mid[1] + y, { steps: 3 }); await tv.waitForTimeout(150); go.push((await me(0)).go); }
+      check(go.join() === '1,2,3,4', 'joystick on an upright phone: up, right, down, left (' + go + ')'); await shot(ana, 'phone-tank-upright'); await ana.mouse.up(); await tv.waitForTimeout(150); check((await me(0)).go === 0, 'letting go stops the tank');
+      await bartek.setViewportSize({ width: 915, height: 412 }); await bartek.waitForTimeout(200); const p2 = await box(bartek, '.pad'), m2 = [p2.x + p2.width / 2, p2.y + p2.height / 2];
+      await bartek.mouse.move(...m2); await bartek.mouse.down(); await bartek.mouse.move(m2[0] + 50, m2[1], { steps: 3 }); await tv.waitForTimeout(150); check((await me(1)).go === 2, 'phone turned sideways: right is right'); await shot(bartek, 'phone-tank'); await bartek.mouse.up();
+      const n0 = await tv.evaluate(() => __sofa.GAMES.tanks.cells.reduce((a, k) => a + (k === 1), 0)); const f = await box(ana, '#fire'); await ana.mouse.move(f.x + f.width / 2, f.y + f.height / 2); await ana.mouse.down(); await tv.waitForFunction(() => __sofa.GAMES.tanks.shots.some(s => !s.foe), null, { timeout: 3000 }); await tv.waitForTimeout(2500); await ana.mouse.up();
+      check(await tv.evaluate(() => __sofa.GAMES.tanks.cells.reduce((a, k) => a + (k === 1), 0)) < n0, 'fire button shoots, biscuit walls break');
+      await tv.waitForTimeout(3500); await tv.evaluate(() => { const g = __sofa.GAMES.tanks; ['shield', 'twin', 'fort', 'cut', 'more'].forEach((k, i) => g.gifts.push({ k, x: 390 + i * 180, y: 390, t: 12 })); }); await tv.waitForTimeout(80); await shot(tv, 'tanks');
+      // whole games with simple robots in place of the players, faster than real time
+      const r = await tv.evaluate(() => { const g = __sofa.GAMES.tanks, ps = [...__sofa.players.values()], out = { levels: 0, stuck: 0, wall: 0 }; const inWall = t => { for (const x of [-25, 0, 25]) for (const y of [-25, 0, 25]) { const k = g.cell(t.x + x, t.y + y); if (k && k !== 4) return true; } return false; };
+        g.total = 5; g.spare = 60; let n = 0, last = 0; while (__sofa.state === 'play' && n++ < 200000) { if (g.no > out.levels) { out.levels = g.no; last = n; } if (n - last > 40000) { out.stuck = 1; break; }
+          if (n % 12 === 0) for (const p of ps) { const t = p.tank; if (!t || t.dead) continue; const e = [...g.foes].sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0]; t.fire = 1; if (!e) { t.go = 0; continue; } const dx = e.x - t.x, dy = e.y - t.y; t.go = Math.random() < .2 ? 1 + (Math.random() * 4 | 0) : (Math.abs(dx) < 24 || (Math.abs(dy) > 24 && Math.abs(dy) < Math.abs(dx))) ? (dy > 0 ? 3 : 1) : (dx > 0 ? 2 : 4); }
+          g.cookies = 3; g.step(1 / 30); if (n % 5 === 0) for (const t of g.all()) if (!(t.born > 0) && inWall(t) && !g.fort) out.wall++; }
+        return { ...out, state: __sofa.state, title: document.getElementById('endT').textContent, sub: document.getElementById('endS').textContent, secs: n / 30 | 0 }; });
+      check(r.state === 'end' && r.levels === 5 && !r.stuck && !r.wall, 'Crumb Patrol: all five levels can be played to the end, nobody inside a wall ' + JSON.stringify(r)); await tv.waitForTimeout(200); await shot(tv, 'tanks-end'); await goLobby();
+      await bartek.setViewportSize({ width: 412, height: 915 }); await play('Crumb Patrol'); await tv.waitForFunction(() => __sofa.GAMES.tanks.phase === 'play', null, { timeout: 20000 });
+      const l = await tv.evaluate(() => { const g = __sofa.GAMES.tanks; let n = 0; while (__sofa.state === 'play' && n++ < 60000) g.step(1 / 30); return [__sofa.state, g.cookies, n / 30 | 0]; }); check(l[0] === 'end', 'if nobody defends, the vacuums win after ' + l[2] + ' s of play'); await goLobby();
+      const maps = await tv.evaluate(() => { const g = __sofa.GAMES.tanks, bad = []; for (let m = 0; m < 5; m++) { g.no = m; g.total = 5; g.level(); const c = g.cells, seen = new Set, q = [0]; const ok = (i, j) => i >= 0 && j >= 0 && i < 51 && j < 25 && [0, 1, 52, 53].every(k => c[j * 52 + i + k] !== 2 && c[j * 52 + i + k] !== 3); while (q.length) { const v = q.pop(); if (seen.has(v)) continue; const i = v % 52, j = v / 52 | 0; if (!ok(i, j)) continue; seen.add(v); q.push(v + 1, v - 1, v + 52, v - 52); } for (const x of [18, 32, 14, 36, 10, 40, 6, 44]) if (!seen.has(24 * 52 + x)) bad.push([m + 1, x]); } return bad; });
+      check(!maps.length, 'every start place on every map can be reached ' + JSON.stringify(maps));
     }
 
     if (want('tennis')) {
@@ -175,7 +209,7 @@ const want = k => !only.length || only.includes(k);
       const swipe = async dir => { const x = pad.x + pad.width / 2, y = pad.y + pad.height * .7; await bartek.mouse.move(x, y); await bartek.mouse.down(); await bartek.mouse.move(x + dir * 45, y - 45); await bartek.mouse.move(x + dir * 130, y - 130); await bartek.mouse.up(); };
       const seen = []; let n = 0, best = 0; const stop = Date.now() + 240000;
       while (await state() === 'play' && Date.now() < stop) {
-        const early = [.55, .3, .42][n % 3], dir = [-1, 1, 0, 1, -1][n % 5];
+        const early = [.42, .26, .34][n % 3], dir = [-1, 1, 0, 1, -1][n % 5];
         const s = await tv.evaluate(async early => { const g = __sofa.GAMES.tennis, t0 = performance.now();
           while (performance.now() - t0 < 4000) { if (__sofa.state !== 'play') return null; if (g.phase === 'serve' && g.t > .9) return { who: g.server.p.name, serve: 1, n: 0 };
             if (g.phase === 'fly' && !g.rec.queued && g.t >= g.shot.T2 - early && g.t < g.shot.T2) return { who: g.rec.p.name, n: g.n }; await wait(8); } return null; }, early);
@@ -197,11 +231,13 @@ const want = k => !only.length || only.includes(k);
     const vote = async p => { await p.waitForSelector('.menu button:not([disabled])'); const b = p.locator('.menu button:not([disabled])'); await b.nth(Math.random() * await b.count() | 0).click(); };
     const phase = (k, ph) => tv.waitForFunction(([k, ph]) => __sofa.GAMES[k].phase === ph, [k, ph], { timeout: 60000 });
     if (want('laugh')) {
-      await play('Punchline Panic'); await answer(ana, 'My cat did it'); check(true, 'an answer sent during the countdown counts');
+      await play('Punchline Panic'); await ana.waitForSelector('text=SKIP this question');
+      const q1 = await tv.evaluate(() => __sofa.GAMES.laugh.q.en); await ana.click('text=SKIP this question'); await celia.waitForSelector('text=(1/2)'); check(await tv.evaluate(() => __sofa.GAMES.laugh.q.en) === q1, 'one of three asks to skip: the question stays, everyone sees 1/2'); await shot(celia, 'phone-skip'); await celia.click('text=SKIP this question');
+      await tv.waitForFunction(q => __sofa.GAMES.laugh.q.en !== q, q1); check(await tv.evaluate(() => __sofa.GAMES.laugh.no) === 1, 'the second one skips it: a new question, still round 1'); await celia.waitForSelector('text=(0/2)'); await answer(ana, 'My cat did it'); check(true, 'an answer sent during the countdown counts');
       await bartek.waitForSelector('#g'); await bartek.fill('#g', 'half a jo'); await shot(bartek, 'phone-write'); await tv.waitForFunction(() => __sofa.state === 'play');
-      const q0 = await bartek.textContent('#phone h1'); await shot(tv, 'laugh-write'); await tv.click('#lang');
+      const q0 = await bartek.textContent('#phone h1'); await shot(tv, 'laugh-write'); await speak('pl');
       await bartek.waitForFunction(q => document.querySelector('#phone h1').textContent !== q, q0); check(await bartek.inputValue('#g') === 'half a jo', 'language change mid-round: question changes, typed text stays (' + await bartek.textContent('#phone h1') + ')');
-      await shot(tv, 'laugh-write-pl'); await shot(bartek, 'phone-write-pl'); await tv.click('#lang');
+      await shot(tv, 'laugh-write-pl'); await shot(bartek, 'phone-write-pl'); await speak('en');
       await answer(celia, 'A very long answer that goes on and on until the limit of it'); await tv.evaluate(() => { __sofa.GAMES.laugh.t = .6; }); await phase('laugh', 'pick');
       check(await tv.evaluate(() => __sofa.GAMES.laugh.cards.some(k => k.x === 'half a jo')), 'time ran out: the half-typed answer still counts');
       await ana.waitForSelector('text=(yours)'); await shot(tv, 'laugh-pick'); await shot(ana, 'phone-choose'); for (const p of phones) await vote(p);
@@ -214,7 +250,7 @@ const want = k => !only.length || only.includes(k);
       await answer(ana, 'The ' + t.en.toUpperCase()); await ana.waitForSelector('text=too close'); check(true, 'typing the real answer is refused'); await answer(ana, 'A purple moose'); await answer(bartek, 'spaghetti'); await answer(celia, 'Spaghetti!');
       await phase('fibs', 'pick'); check(await tv.evaluate(() => __sofa.GAMES.fibs.cards.length === 4 && __sofa.GAMES.fibs.cards.some(k => k.by.length === 2)), 'two equal lies become one card; four cards in all');
       const i = await tv.evaluate(() => __sofa.GAMES.fibs.cards.findIndex(k => k.real)); await ana.waitForSelector('.menu button:not([disabled])'); await ana.locator('.menu button').nth(i).click(); const j = await tv.evaluate(() => __sofa.GAMES.fibs.cards.findIndex(k => /purple/.test(k.x))); await shot(tv, 'fibs-pick'); for (const p of [bartek, celia]) { await p.waitForSelector('.menu button:not([disabled])'); await p.locator('.menu button').nth(j).click(); }
-      await phase('fibs', 'show'); check(await tv.evaluate(() => [...__sofa.players.values()].map(p => p.score).join()) === '7,0,0', 'points: 3 for the truth and 2 for each of two fooled players'); await tv.waitForTimeout(6500); await shot(tv, 'fibs-show'); await tv.click('#lang'); await tv.waitForTimeout(200); await shot(tv, 'fibs-show-pl'); await tv.click('#lang');
+      await phase('fibs', 'show'); check(await tv.evaluate(() => [...__sofa.players.values()].map(p => p.score).join()) === '7,0,0', 'points: 3 for the truth and 2 for each of two fooled players'); await tv.waitForTimeout(6500); await shot(tv, 'fibs-show'); await speak('pl'); await tv.waitForTimeout(200); await shot(tv, 'fibs-show-pl'); await speak('en');
       for (let i = 0; i < 2; i++) { await tv.evaluate(() => { __sofa.GAMES.fibs.t = 0; }); await phase('fibs', 'write'); await Promise.all(phones.map((p, k) => answer(p, 'zzz ' + k))); await phase('fibs', 'pick'); for (const p of phones) await vote(p); await phase('fibs', 'show'); }
       await tv.waitForSelector('#end:not([hidden])', { timeout: 30000 }); check(true, 'Fib Factory finished: ' + (await tv.$$eval('#endL li', l => l.map(x => x.textContent))).join(', ')); await goLobby();
     }
@@ -222,8 +258,9 @@ const want = k => !only.length || only.includes(k);
       await play('Museum of Nonsense');
       const doodle = async p => { const b = await p.locator('#ink').boundingBox(), at = (x, y) => [b.x + b.width * x, b.y + b.height * y]; const oval = async (x, y, rx, ry) => { await p.mouse.move(...at(x + rx, y)); await p.mouse.down(); for (let i = 1; i <= 16; i++) await p.mouse.move(...at(x + rx * Math.cos(i * .4), y + ry * Math.sin(i * .4))); await p.mouse.up(); };
         await oval(.5, .6, .22, .28); await oval(.5, .25, .12, .13); await p.click('.cols button >> nth=1'); await oval(.45, .22, .02, .02); await oval(.55, .22, .02, .02); await p.click('.cols button >> nth=2'); await oval(.5, .3, .05, .02); };
-      for (const p of phones) await p.waitForSelector('#ink'); await tv.waitForFunction(() => __sofa.state === 'play'); await Promise.all(phones.map(doodle)); await tv.click('#lang'); await ana.waitForSelector('text="Gotowe"');
-      check(await ana.evaluate(() => { const c = document.getElementById('ink'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v); }), 'language change while drawing keeps the drawing'); await shot(ana, 'phone-draw-pl'); await tv.click('#lang');
+      for (const p of phones) await p.waitForSelector('#ink'); await tv.waitForFunction(() => __sofa.state === 'play'); { const w = await celia.textContent('#phone h1'), o = await ana.textContent('#phone h1'); await celia.click('text="SKIP"'); await celia.waitForFunction(w => document.querySelector('#phone h1').textContent !== w, w); check(await ana.textContent('#phone h1') === o, 'SKIP while drawing gives a new idea to that player only'); } await Promise.all(phones.map(doodle));
+      const cols = await tv.evaluate(() => [...new Set([...__sofa.GAMES.museum.art.values()].flatMap(a => a.lines.map(l => l.c)))]); check(cols.length === 3, 'colours reach the big screen: ' + cols.join(' ')); await speak('pl'); await ana.waitForSelector('text="Gotowe"');
+      check(await ana.evaluate(() => { const c = document.getElementById('ink'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some(v => v); }), 'language change while drawing keeps the drawing'); await shot(ana, 'phone-draw-pl'); await speak('en');
       await ana.click('text="Done"'); await tv.waitForTimeout(300); await shot(tv, 'museum-draw'); for (const p of [bartek, celia]) await p.click('text="Done"');
       for (let e = 0; e < 3; e++) { await phase('museum', 'write'); const who = await tv.evaluate(() => __sofa.GAMES.museum.now.p.name), other = phones.filter((_, i) => ['Ana', 'Bartek', 'Celia'][i] !== who); if (!e) await shot(tv, 'museum-write'); for (const [i, p] of other.entries()) await answer(p, ['my boss on holiday', 'soup with legs'][i]); await phase('museum', 'pick'); if (!e) await shot(tv, 'museum-pick'); for (const p of other) await vote(p); await phase('museum', 'show'); if (!e) { await tv.waitForTimeout(6500); await shot(tv, 'museum-show'); } await tv.evaluate(() => { __sofa.GAMES.museum.t = 0; }); }
       await tv.waitForSelector('#end:not([hidden])', { timeout: 30000 }); check(true, 'Museum of Nonsense finished: ' + (await tv.$$eval('#endL li', l => l.map(x => x.textContent))).join(', ')); await goLobby();
@@ -232,7 +269,7 @@ const want = k => !only.length || only.includes(k);
     if (want('golf')) {
       await ana.click('.menu button:has-text("Mini Golf 3D")'); await ana.click('text="1"');
       await tv.click('#xmas'); await play('Mini Golf 3D', celia); await tv.waitForFunction(() => __sofa.state === 'play');
-      let turns = 0, followed = false, seen = new Set; const stop = Date.now() + 400000;
+      const wrong = []; let turns = 0, followed = false, seen = new Set; const stop = Date.now() + 400000;
       while (await state() === 'play' && Date.now() < stop) {
         const s = await tv.evaluate(async () => { const g = __sofa.GAMES.golf, t = performance.now(); while (performance.now() - t < 20000) { if (__sofa.state !== 'play') return null; if (g.phase === 'aim' && g.idleT > .3) return { who: g.p.name, want: g.want, putt: g.putt, d: g.d }; await wait(30); } return null; });
         if (!s) continue;
@@ -241,21 +278,22 @@ const want = k => !only.length || only.includes(k);
         if (!turns) { await shot(tv, 'golf-aim'); const a = await tv.evaluate(() => __sofa.GAMES.golf.aim); const b = await p.locator('text=Aim ▶').boundingBox(); await p.mouse.move(b.x + 20, b.y + 20); await p.mouse.down(); const c = await tv.waitForFunction(a => __sofa.GAMES.golf.aim > a + .05, a, { timeout: 5000 }).catch(() => 0); await p.mouse.up(); check(c, 'aim button turns the player'); const q = await p.locator('text=◀ Aim').boundingBox(); await p.mouse.move(q.x + 20, q.y + 20); await p.mouse.down(); await tv.waitForFunction(a => __sofa.GAMES.golf.aim <= a + .01, a); await p.mouse.up(); }
         const b = await p.locator('#swing').boundingBox(); await p.mouse.move(b.x + 150, b.y + 80); await p.mouse.down();
         if (motion) {
-          const w = s.putt ? 10 + s.want * 260 : 90 + s.want * 620, back = s.putt ? 40 : 110;
-          await p.evaluate(async back => { for (let i = 0; i <= 20; i++) { pose(0, -80 + back * i / 20); await wait(20); } await wait(250); }, back);
-          if (!followed) { const a = await tv.evaluate(() => __sofa.GAMES.golf.a); followed = true; check(a > 60, 'club follows the phone while the button is held (' + Math.round(a) + ' degrees)'); await shot(tv, 'golf-back'); await shot(p, 'phone-golf'); }
+          const back = s.putt ? 3 + 57 * s.want ** (1 / 1.6) : 14 + 96 * s.want ** (1 / 1.2), w = s.putt ? 60 + Math.random() * 60 : 250 + Math.random() * 450;
+          await p.evaluate(async back => { for (let i = 0; i <= 20; i++) { pose(0, -80 + back * i / 20); await wait(20); } await wait(250); }, back); const pull = await tv.evaluate(() => __sofa.GAMES.golf.pull); if (Math.abs(pull - s.want) > .06) wrong.push('shown ' + pull + ' for ' + s.want.toFixed(2));
+          if (!followed) { const a = await tv.evaluate(() => __sofa.GAMES.golf.a); followed = true; check(a > 20, 'club follows the phone while the button is held (' + Math.round(a) + ' degrees)'); await shot(tv, 'golf-back'); await shot(p, 'phone-golf'); }
           await p.evaluate(async ([back, w]) => { const t = performance.now(); let a = back; while (a > -40 && document.getElementById('swing')) { a = back - (performance.now() - t) / 1000 * w; pose(0, -80 + a); await wait(12); } }, [back, w]);
         } else {
-          const w = s.putt ? 10 + s.want * 420 : 90 + s.want * 900, px = s.putt ? 60 : 150;
+          const px = (s.putt ? 3 + 90 * s.want ** (1 / 1.6) : 14 + 120 * s.want ** (1 / 1.2)) / .7, w = s.putt ? 90 : 500;
           await p.mouse.move(b.x + 150, b.y + 80 + px, { steps: 6 });
           await p.evaluate(async ([x, y, px, w]) => { const e = document.getElementById('swing'), t = performance.now(); let a = px; while (a > -30 && e.isConnected) { a = px - (performance.now() - t) / 1000 * w / .7; e.dispatchEvent(new PointerEvent('pointermove', { clientX: x, clientY: y + a })); await wait(12); } }, [b.x + 150, b.y + 80, px, w]);
         }
         await p.mouse.up(); turns++;
         await tv.waitForTimeout(300); const g = await tv.evaluate(() => { const g = __sofa.GAMES.golf; return { ph: g.phase, used: g.used }; });
         if (g.ph === 'aim' && g.used == null) { console.log('     no hit from', s.who, JSON.stringify(s)); continue; }
-        seen.add(s.who); console.log('     ' + s.who, s.putt ? 'putt' : 'shot', s.d.toFixed(1) + ' m, wanted', s.want.toFixed(2), 'got', (g.used || 0).toFixed(2));
+        seen.add(s.who); console.log('     ' + s.who, s.putt ? 'putt' : 'shot', s.d.toFixed(1) + ' m, wanted', s.want.toFixed(2), 'got', (g.used || 0).toFixed(2)); if (Math.abs((g.used || 0) - s.want) > .06) wrong.push(`${s.who} wanted ${s.want.toFixed(2)} got ${(g.used || 0).toFixed(2)}`);
         if (turns === 3) await shot(tv, 'golf-ground'); if (turns === 1) { await tv.waitForTimeout(900); await shot(tv, 'golf-fly'); } if (s.putt && !seen.has('putt')) { seen.add('putt'); await shot(tv, 'golf-putt'); }
       }
+      check(!wrong.length, 'every shot has the power of its backswing, at any swing speed ' + wrong.join('; '));
       check(seen.has('Ana') && seen.has('Bartek') && seen.has('Celia'), 'all three took turns, two by moving the phone and one by swiping');
       check(await state() === 'end', 'Golf finished: ' + await tv.textContent('#endT') + ' ' + (await tv.$$eval('#endL li', l => l.map(x => x.textContent))).join(', ')); await shot(tv, 'golf-end');
       await tv.click('#xmas'); await goLobby();
@@ -266,14 +304,15 @@ const want = k => !only.length || only.includes(k);
       for (let r = 0; r < 3; r++) {
         let artist;
         for (let i = 0; !artist && i < 400; i++) { for (const p of phones) if (await p.$('#ink')) artist = p; if (!artist) await tv.waitForTimeout(100); }
+        if (!r) { const w = await artist.textContent('#phone h1'); await artist.click('text="SKIP"'); await artist.waitForFunction(w => document.querySelector('#phone h1').textContent !== w, w); check(true, 'Sketchy: SKIP gives another word'); await artist.click('.cols button >> nth=1'); }
         const word = (await artist.textContent('#phone h1')).split(' / ')[0];
         const b = await artist.locator('#ink').boundingBox();
         await artist.mouse.move(b.x + 40, b.y + 40); await artist.mouse.down();
         await artist.mouse.move(b.x + 200, b.y + 150, { steps: 8 }); await artist.mouse.up();
-        if (!r) { await tv.waitForFunction(() => __sofa.GAMES.draw.lines.length, null, { timeout: 2000 }); check(true, 'drawing during the countdown reaches the big screen (' + await state() + ')'); await tv.waitForFunction(() => __sofa.state === 'play'); }
-        for (const p of phones) if (p !== artist) { await p.fill('#g', word); await p.click('text="Guess"'); }
+        if (!r) { await tv.waitForFunction(() => __sofa.GAMES.draw.lines.length, null, { timeout: 2000 }); check(await tv.evaluate(() => __sofa.GAMES.draw.lines[0].c) === '#e5383b', 'drawing during the countdown reaches the big screen in its colour (' + await state() + ')'); await tv.waitForFunction(() => __sofa.state === 'play'); }
+        if (r === 1) await artist.click('.cols button >> nth=2'); const [first, other] = phones.filter(p => p !== artist); await other.fill('#g', 'zzz'); await other.click('text="Guess"'); await first.fill('#g', word); await first.click('text="Guess"'); await other.waitForSelector('text=guessed it!'); if (!r) await shot(tv, 'sketchy');
         await artist.waitForSelector('text=It was');
-        check(true, 'Sketchy round ' + (r + 1) + ' drawn and guessed');
+        check(true, 'Sketchy round ' + (r + 1) + ': the first right guess ends it for everyone');
         await artist.waitForSelector('#ink', { state: 'detached' });
         await tv.waitForTimeout(5200);
       }
@@ -305,16 +344,19 @@ const want = k => !only.length || only.includes(k);
       check(sums.state === 'end' && sums.holes === 5, 'golf: five holes played to the end: ' + sums.rows.join(', ') + ' [' + sums.notes.join(', ') + ']');
       await goLobby();
       const left = phones.filter(p => p !== gone);
-      await (await (async () => { for (; ;) { for (const p of left) if (await p.$('.menu button:has-text("Fib Factory")')) return p; await tv.waitForTimeout(100); } })()).click('.menu button:has-text("Fib Factory")'); for (const p of left) await p.click('.big:not(.go)'); await tv.waitForSelector('#go:visible'); await tv.click('#go'); await tv.waitForFunction(() => __sofa.state === 'play');
+      await (await (async () => { for (; ;) { for (const p of left) if (await p.$('.menu button:has-text("Fib Factory")')) return p; await tv.waitForTimeout(100); } })()).click('.menu button:has-text("Fib Factory")'); for (const p of left) await p.click('.big:not(.go)'); await tv.waitForSelector('#go:visible'); await tv.click('#go'); await tv.waitForFunction(() => __sofa.brief); await tv.waitForTimeout(1300); await tv.click('#stage'); check(await tv.evaluate(() => !__sofa.brief), 'a click on the big screen also closes the explanation'); await tv.waitForFunction(() => __sofa.state === 'play');
       for (const [i, p] of left.entries()) await answer(p, 'lie ' + i); await phase('fibs', 'pick'); check(await tv.evaluate(() => __sofa.GAMES.fibs.cards.length) === 4, 'party games work with two players: the computer adds answers'); await tv.click('#quit'); await left[1].close();
       await tv.waitForFunction(() => document.querySelectorAll('#who button').length === 1, null, { timeout: 45000 });
-      const solo = left[0]; await solo.click('.menu button:has-text("Tennis")'); await solo.click('.big:not(.go)'); await tv.click('#go');
+      const solo = left[0]; await solo.click('.menu button:has-text("Tennis")'); await solo.click('.big:not(.go)'); await tv.click('#go'); await tv.waitForFunction(() => __sofa.brief); await tv.waitForTimeout(1300); await tv.keyboard.press('Enter');
       await tv.waitForFunction(() => __sofa.state === 'play', null, { timeout: 20000 }); await shot(tv, 'tennis-solo');
       const r = await tv.evaluate(() => { const g = __sofa.GAMES.tennis, me = g.side.find(o => o.p); let n = 0, best = 0, plan = 0;
         while (__sofa.state === 'play' && n++ < 200000) { best = Math.max(best, g.n);
           if (g.phase === 'serve' && g.server === me && g.t > 1) g.swing(me, .4, 0);
           if (g.phase === 'fly' && g.rec === me) { if (plan !== g.shot) { plan = g.shot; plan.me = (Math.random() + Math.random() - 1) * .45; } if (g.t > plan.T2 + plan.me) g.swing(me, Math.random() * .7, Math.random() * 2 - 1); }
           g.step(.016); } return { s: __sofa.state, t: document.getElementById('endT').textContent, p: document.getElementById('endS').textContent, best }; });
+      const late = await tv.evaluate(() => { const g = __sofa.GAMES.tennis, me = g.side.find(o => o.p), out = {}; for (const [k, now, lag] of [['early', -.2, 0], ['onTime', 0, 0], ['slowNet', .12, .12], ['late', .15, 0], ['veryLate', .25, .45]]) {
+          g.phase = 'serve'; g.server = g.other(me); g.shot = null; g.n = 0; me.x = 0; g.hit(g.server, .4, 0, 0); const n = g.n; me.x = me.tx; g.t = g.shot.T2 + now; g.swing(me, .5, 0, Math.min(.15, lag)); if (g.phase === 'fly' && g.n === n) for (let i = 0; i < 20 && g.n === n && g.phase === 'fly'; i++) g.step(.016); out[k] = g.n > n; } return out; });
+      check(late.early && late.onTime && late.slowNet && !late.late && !late.veryLate, 'tennis: no hit once the ball is behind the player; a slow connection is forgiven a little ' + JSON.stringify(late));
       check(r.s === 'end', 'alone in Tennis: a match against the computer ends: ' + r.t + ' ' + r.p + ', longest rally ' + r.best);
     }
     for (const p of [tv, ...phones]) if (!p.isClosed()) for (const k of await p.evaluate(() => [...__miss])) { errors.push('no Polish for: ' + k); console.log('FAIL no Polish for: ' + k); }

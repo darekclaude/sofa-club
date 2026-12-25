@@ -165,7 +165,7 @@ export default function make(api) {
   const base = {
     early: true,
     begin() { this.no = 0; this.t = 1; },
-    ask(phase, secs) { this.phase = phase; this.t = this.T = secs; this.in = new Map; this.draft = new Map; this.notes = new Map; this.r = ++serial; views(); },
+    ask(phase, secs) { this.phase = phase; this.t = this.T = secs; this.in = new Map; this.draft = new Map; this.notes = new Map; this.skips = new Set; this.r = ++serial; views(); },
     who() { return live(); },
     join() { }, leave() { },
     step(dt) {
@@ -176,7 +176,12 @@ export default function make(api) {
       if (this.t > 0 && !w.every(p => this.in.has(p))) return;
       this.phase === 'write' ? this.written() : this.phase === 'pick' ? this.picked() : this.drawn();
     },
+    /* a silly question can be swapped for another one: half of the players have to ask for it */
+    enough() { return Math.max(1, Math.ceil(this.who().length / 2)); },
     msg(p, m) {
+      if (m.t === 'skip' && this.phase === 'write' && this.again && this.who().includes(p) && !this.in.has(p)) {
+        this.skips.add(p); const n = this.who().filter(q => this.skips.has(q)).length; if (n < this.enough()) return views();
+        beep(300, .15); this.no--; this.after(); return; }
       if (!this.who().includes(p) || this.in.has(p)) return;
       if (this.phase === 'write' && m.t === 'draft') this.draft.set(p, clean(m.x));
       if (this.phase === 'write' && m.t === 'answer') {
@@ -204,7 +209,7 @@ export default function make(api) {
       if (this.phase === 'show') { const n = this.got.get(p); return { v: 'wait', chat: 1, text: n ? tr('+{0} points!', n) : tr('Look at the big screen'), sub: tr('Your points: {0}', p.score) }; }
       if (!this.who().includes(p)) return this.rest(p, hold);
       if (this.in.has(p)) return hold('Got it!', 'Waiting for the others.');
-      if (this.phase === 'write') return { v: 'write', r: this.r, head: this.head(), q: this.question(), sub: tr(this.hint), note: tr(this.notes.get(p) || '') };
+      if (this.phase === 'write') return { v: 'write', r: this.r, head: this.head(), q: this.question(), sub: tr(this.hint), note: tr(this.notes.get(p) || ''), skip: this.again ? [this.who().filter(q => this.skips.has(q)).length, this.enough(), this.skips.has(p) ? 1 : 0] : null };
       if (this.phase === 'pick') return { v: 'choose', r: this.r, head: tr(this.choose), q: this.question(), list: this.cards.map((k, i) => [i, this.label(k), k.by.includes(p) ? 1 : 0]) };
       return hold('Look at the big screen');
     },
@@ -239,9 +244,9 @@ export default function make(api) {
      PUNCHLINE PANIC: finish the sentence, vote for the funniest answer
      ===================================================================== */
   const laugh = {
-    ...base, hint: 'Make it funny. Votes are secret until the end of the round.', choose: 'Which one is the funniest?',
+    ...base, again: true, hint: 'Make it funny. Votes are secret until the end of the round.', choose: 'Which one is the funniest?',
     start() { this.begin(); this.total = opt('laugh', 'rounds'); this.bag = shuffle(rows(LINES)); this.after(); },
-    after() { if (this.no >= this.total) return this.over(); this.no++; const [q, a, b, Q, A, B] = this.bag.pop(); this.q = pair(q, Q); this.spare = shuffle([pair(a, A), pair(b, B)]); this.ask('write', 75); },
+    after() { if (this.no >= this.total) return this.over(); this.no++; if (!this.bag.length) this.bag = shuffle(rows(LINES)); const [q, a, b, Q, A, B] = this.bag.pop(); this.q = pair(q, Q); this.spare = shuffle([pair(a, A), pair(b, B)]); this.ask('write', 75); },
     question() { return word(this.q); },
     label(k) { return word(k.x); },
     written() { this.cards = shuffle(this.fill(this.collect(), this.spare, 3)); this.ask('pick', 40); },
@@ -275,9 +280,9 @@ export default function make(api) {
     mix(spare, n) { this.cards = [...this.collect(), { x: this.truth, by: [], votes: [], real: true }]; shuffle(this.fill(this.cards, spare, n)); this.ask('pick', 40); }
   };
   const fibs = {
-    ...bluff, hint: 'Fill the gap with a lie that others will believe.', choose: 'Which one is true?',
+    ...bluff, again: true, hint: 'Fill the gap with a lie that others will believe.', choose: 'Which one is true?',
     start() { this.begin(); this.total = opt('fibs', 'rounds'); this.bag = shuffle(rows(FACTS)); this.after(); },
-    after() { if (this.no >= this.total) return this.over(); this.no++; const [q, t, a, b, d, Q, T, A, B, D] = this.bag.pop(); this.q = pair(q, Q); this.truth = pair(t, T); this.spare = shuffle([pair(a, A), pair(b, B), pair(d, D)]); this.ask('write', 75); },
+    after() { if (this.no >= this.total) return this.over(); this.no++; if (!this.bag.length) this.bag = shuffle(rows(FACTS)); const [q, t, a, b, d, Q, T, A, B, D] = this.bag.pop(); this.q = pair(q, Q); this.truth = pair(t, T); this.spare = shuffle([pair(a, A), pair(b, B), pair(d, D)]); this.ask('write', 75); },
     question() { return word(this.q); },
     written() { this.mix(this.spare, 4); },
     picked() { this.score(); },
@@ -305,10 +310,10 @@ export default function make(api) {
     msg(p, m) {
       if (this.phase !== 'draw') return base.msg.call(this, p, m);
       const a = this.art.get(p); if (!a || this.in.has(p)) return;
-      if (m.t === 'clear') { a.lines = []; a.n = 0; } if (m.t === 'done') { if (!a.lines.length) return; this.in.set(p, 1); beep(700, .1); view(p); }
-      if (m.t === 'd' && Array.isArray(m.p) && a.n < 24000) { if (m.s || !a.lines.length) a.lines.push({ c: /^#[0-9a-f]{6}$/.test(m.c) ? m.c : INK, p: [] }); const l = a.lines[a.lines.length - 1]; for (const v of m.p.slice(0, 400)) l.p.push(Math.max(0, Math.min(1, num(v)))); a.n += m.p.length; }
+      if (m.t === 'clear') { a.lines = []; a.n = 0; } if (m.t === 'skip') { this.bag.unshift(a.w); a.w = this.bag.pop(); a.lines = []; a.n = 0; return view(p); } if (m.t === 'done') { if (!a.lines.length) return; this.in.set(p, 1); beep(700, .1); view(p); }
+      if (m.t === 'd' && Array.isArray(m.p) && a.n < 24000) { if (m.s || !a.lines.length) a.lines.push({ c: /^#[0-9a-f]{6}$/.test(m.k) ? m.k : INK, p: [] }); const l = a.lines[a.lines.length - 1]; for (const v of m.p.slice(0, 400)) l.p.push(Math.max(0, Math.min(1, num(v)))); a.n += m.p.length; }
     },
-    view(p) { if (this.phase === 'draw' && this.art.has(p) && !this.in.has(p)) return { v: 'draw', r: this.r, word: word(this.art.get(p).w), done: 1 }; return base.view.call(this, p); },
+    view(p) { if (this.phase === 'draw' && this.art.has(p) && !this.in.has(p)) return { v: 'draw', r: this.r, word: word(this.art.get(p).w), done: 1, skip: 1 }; return base.view.call(this, p); },
     rest(p, hold) { return p === this.now?.p ? hold('This is your drawing!', 'Keep a straight face. You get 2 points for everyone who finds the real title.') : hold('Look at the big screen'); },
     drawn() { this.list = shuffle([...this.art.values()].filter(a => a.lines.length && players.has(a.p.id))).slice(0, 8); this.total = this.list.length; this.after(); },
     after() {

@@ -22,10 +22,10 @@ h1{font-weight:800;line-height:1}
 #lobby h1{font-size:clamp(40px,min(6vw,9vh),104px);color:var(--paper)}
 #lobby .say{font-size:clamp(17px,1.7vw,28px);margin:.6vh 0 1.4vh}
 :root{--card:var(--paper)}
-#games{display:grid;grid-template-columns:1fr 1fr;gap:1vh 1vw}
-#games button{text-align:left;background:var(--card);color:var(--ink);padding:.6vh 1.4vw;border-radius:20px}
+#games{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1.2vh .8vw}
+#games button{text-align:left;background:var(--card);color:var(--ink);padding:1vh 1vw;border-radius:20px}
 #games button:hover,#games .pick{background:var(--sun)}
-#games b{font-size:clamp(20px,1.9vw,34px);font-weight:800;display:block;line-height:1.1}
+#games b{font-size:clamp(18px,1.55vw,30px);font-weight:800;display:block;line-height:1.1}
 #games span{font-size:clamp(14px,1.05vw,19px);font-weight:500}
 #sel{margin-top:1.2vh;background:#24103f;color:var(--paper);border-radius:22px;padding:1.3vh 1.6vw;font-size:clamp(16px,1.25vw,22px)}
 .opts{display:flex;gap:8px 28px;flex-wrap:wrap}
@@ -61,7 +61,7 @@ h1{font-weight:800;line-height:1}
 #end li{display:flex;justify-content:space-between;font-size:clamp(18px,2.2vw,30px);font-weight:700;padding:4px 0}
 #end ol{list-style:none;padding:0;margin:2vh 0}
 #end .row{display:flex;gap:12px;flex-wrap:wrap}
-@media(max-width:820px){#lobby{grid-template-columns:minmax(0,1fr);overflow:auto;align-content:start;padding-bottom:90px}#qr{width:min(70%,30vh)}}
+@media(max-width:820px){#games{grid-template-columns:1fr 1fr}#lobby{grid-template-columns:minmax(0,1fr);overflow:auto;align-content:start;padding-bottom:90px}#qr{width:min(70%,30vh)}}
 /* phone */
 #phone{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:var(--me,var(--bg));touch-action:manipulation}
 #phone h1{font-size:40px}
@@ -70,6 +70,7 @@ h1{font-weight:800;line-height:1}
 #phone form{display:grid;gap:12px}
 #phone p{font-size:18px}
 #phone h1.long{font-size:27px;line-height:1.15;overflow-wrap:anywhere}
+#phone .lead{font-size:22px}
 #phone .note{font-weight:700}
 #phone button:disabled{opacity:.45}
 #phone .menu button{overflow-wrap:anywhere}
@@ -109,7 +110,14 @@ h1{font-weight:800;line-height:1}
 #phone .quick button{background:#fffaf2;color:#24103f;padding:4px 14px;min-height:44px;flex:auto}
 #phone .say{display:flex;gap:8px}
 #phone .say input{flex:1}
-.stick{position:absolute;width:170px;height:170px;margin:-85px;border-radius:50%;border:6px solid var(--ink);pointer-events:none}
+/* tanks: a sideways screen; on an upright one it is turned a quarter to the right */
+.wide{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;gap:10px;padding:12px 28px;background:var(--me,var(--bg))}
+@media(orientation:portrait){.wide{inset:auto;left:100vw;top:0;width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}}
+.wide .top{display:flex;gap:20px;font-weight:700}.wide .top .net{margin-left:auto}
+.wide .two{flex:1;display:flex;gap:16px;min-height:0}.wide .pad{flex:1.4}
+#fire{flex:1;border-radius:32px;font-size:44px;font-weight:800;touch-action:none;background:#d6263a;color:#fff}
+#fire.on{background:var(--sun);color:var(--ink)}
+.stick{position:absolute;border-radius:50%;border:6px solid var(--ink);pointer-events:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -2534,13 +2542,14 @@ function hostApp(){
     const p=k.p;p.seen=performance.now();
     if(m.t==='ping')return send(p,{t:'pong'});
     if(m.t==='chat')return chat(p,m.x);
-    if(m.t==='lang')return speak(m.l);
+    if(m.t==='lang'){if(state==='lobby')speak(m.l);return}
     const open=state==='lobby'||state==='end';
     if(m.t==='ready'&&open){p.ready=!!m.on;return changed()}
     if(m.t==='start'&&open)return go();
     if(m.t==='pick'&&open&&p===cap())return pick(String(m.g));
     if(m.t==='opt'&&open&&p===cap())return setOpt(key,String(m.k),num(m.v));
-    if(game&&game.msg&&(state==='play'||(state==='intro'&&(game.early||m.t==='d'||m.t==='clear'))))game.msg(p,m);
+    if(brief&&state==='intro'){if(m.t==='okay')understood();return}
+    if(game&&game.msg&&(state==='play'||(state==='intro'&&(game.early||m.t==='d'||m.t==='clear'||m.t==='skip'))))game.msg(p,m);
   }
   function showCode(){
     const url=location.href.split('#')[0]+'#'+code;
@@ -2584,7 +2593,7 @@ function hostApp(){
   const all=()=>live().length>=GAMES[key].min&&live().every(p=>p.ready);
   function needs(){const n=live(),g=GAMES[key];if(!n.length)return tr('Scan the code to join.');if(n.length<g.min)return tr('{0} needs {1} players.',tr(g.title),g.min);
     const w=n.filter(p=>!p.ready);return w.length?tr('Waiting for: {0}',w.map(p=>p.name).join(', ')):tr('Everyone is ready. Anyone can press Start.')}
-  /* the language is one choice for the whole room; anyone can switch it, at any moment */
+  /* the language is one choice for the whole room; anyone can switch it, but only in the lobby */
   function words(){document.querySelectorAll('#host [data-t]').forEach(e=>e.textContent=tr(e.dataset.t));$('lang').textContent=lang==='pl'?'English':'Polski';$('lang').lang=lang==='pl'?'en':'pl';
     $('xmas').textContent=tr(xmas?'Christmas mode: on':'Christmas mode: off')}
   function speak(l){setLang(l);words();if(state==='end')results();changed()}
@@ -2600,6 +2609,7 @@ function hostApp(){
     while($('feed').children.length>5)$('feed').firstChild.remove();setTimeout(()=>d.remove(),state==='play'?4500:9000)}
   function view(p){
     const x=xmas?1:0,l=lang;
+    if(state==='intro'&&brief)return send(p,{t:'view',v:'brief',x,l,title:game.title,how:game.how,tip:game.tip});
     if(state==='play'||state==='intro')return send(p,{t:'view',x,l,...game.view(p)});
     const g=GAMES[key],c=p===cap();
     send(p,{t:'view',v:'lobby',x,l,ready:!!p.ready,all:all(),need:needs(),g:key,title:tr(g.title),capName:cap()?cap().name:'',games:c?Object.entries(GAMES).map(([k,g])=>[k,tr(g.title)]):null,
@@ -2611,7 +2621,7 @@ function hostApp(){
   const F=(s,w=800)=>c.font=w+' '+s+'px "Baloo 2",ui-rounded,"Trebuchet MS",sans-serif';
   function text(t,x,y,s,col='#24103f',al='center'){F(s);c.textAlign=al;c.textBaseline='middle';c.fillStyle=col;c.fillText(t,x,y)}
   function circle(x,y,r,col){c.beginPath();c.arc(x,y,Math.max(0,r),0,7);c.fillStyle=col;c.fill()}
-  function blob(p,x,y,r,lx=0,ly=0,sq=0){
+  function blob(p,x,y,r,lx=0,ly=0,sq=0,ns=26){
     c.save();c.translate(x,y);
     c.fillStyle='#24103f33';c.beginPath();c.ellipse(0,r*1.02,r*.85,r*.2,0,0,7);c.fill();
     c.scale(1+sq*.15,1-sq*.15);
@@ -2621,7 +2631,7 @@ function hostApp(){
       c.fillStyle='#fff';c.beginPath();c.roundRect(-r*.8,-r*.86,r*1.6,r*.32,r*.16);c.fill();c.stroke();circle(r*.75,-r*1.32,r*.2,'#fff')}
     c.beginPath();c.arc(lx*r*.15,r*.26,r*.26,.15,Math.PI-.15);c.lineWidth=r*.09;c.lineCap='round';c.stroke();
     c.restore();
-    text(p.name,x,y+r+26,26);
+    text(p.name,x,y+r+ns,ns);
   }
   let pops=[];
   const pop=(x,y,t,col='#24103f')=>pops.push({x,y,t,col,a:1});
@@ -2631,11 +2641,11 @@ function hostApp(){
   function gift(x,y,r,col,rib){c.fillStyle='#24103f';c.beginPath();c.roundRect(x-r,y-r,r*2,r*2,r*.25);c.fill();c.fillStyle=col;c.beginPath();c.roundRect(x-r*.86,y-r*.86,r*1.72,r*1.72,r*.18);c.fill();c.fillStyle=rib;c.fillRect(x-r*.17,y-r*.86,r*.34,r*1.72);c.fillRect(x-r*.86,y-r*.17,r*1.72,r*.34)}
   /* players rolling around and bumping into each other: used by Coin Rush and Paint Party */
   const steer=(p,m)=>{if(m.t==='tilt'){p.ax=clamp(num(m.x),-1,1);p.ay=clamp(num(m.y),-1,1)}};
-  const TOP=500,EDGE=.12;                        // top speed in px/s; how much speed is left after touching an edge
-  function roll(ps,dt,R,x0,y0,x1,y1){
+  const TOP=250,GRIP=13,EDGE=.12;                // top speed in px/s; how fast the speed follows the stick (higher = quicker); speed left after touching an edge
+  function roll(ps,dt,R,x0,y0,x1,y1,zoom=1){          // zoom: how many floor px one screen px is
     for(const p of ps){
-      const q=p.pace??1,push=2300*q*dt,f=Math.exp(-2.3*dt);
-      p.vx=(p.vx+p.ax*push)*f;p.vy=(p.vy+p.ay*push)*f;const v=Math.hypot(p.vx,p.vy),top=TOP*q;if(v>top){p.vx*=top/v;p.vy*=top/v}
+      const top=TOP*zoom*(p.pace??1),k=1-Math.exp(-GRIP*dt),l=Math.max(1,Math.hypot(p.ax,p.ay));
+      p.vx+=(p.ax/l*top-p.vx)*k;p.vy+=(p.ay/l*top-p.vy)*k;
       p.x+=p.vx*dt;p.y+=p.vy*dt;
       if(p.x<x0+R){p.x=x0+R;p.vx=Math.abs(p.vx)*EDGE}if(p.x>x1-R){p.x=x1-R;p.vx=-Math.abs(p.vx)*EDGE}
       if(p.y<y0+R){p.y=y0+R;p.vy=Math.abs(p.vy)*EDGE}if(p.y>y1-R){p.y=y1-R;p.vy=-Math.abs(p.vy)*EDGE}
@@ -2712,28 +2722,29 @@ function hostApp(){
 
   /* who owns which bit of floor is kept in a grid of 10 px squares; the picture is painted separately with the same circles */
   GAMES.paint={title:'Paint Party',how:'Leave a trail of paint and cover as much of the floor as you can. Paint over the others!',
-    tip:'Two ×2 brushes in a row make ×4. The eraser wipes paint away. Avoid the grey ones',sub:'Everyone for themselves, 1 or more',min:1,opts:[TIME],w:1600,h:780,R:36,
-    start(){this.t=opt('paint','time');this.items=[];this.sp=2;this.grid=new Int16Array(160*78).fill(-1);this.cnt=[];
+    tip:'Two ×2 brushes in a row make ×4. The eraser wipes paint away. Avoid the grey ones',sub:'Everyone for themselves, 1 or more',min:1,opts:[TIME],
+    w:2400,h:1170,Z:1.5,R:36,                       // floor size; Z: how much larger it is than the screen; R: half a player
+    start(){this.t=opt('paint','time');this.items=[];this.sp=2;this.grid=new Int16Array(this.w/10*this.h/10).fill(-1);this.cnt=[];
       const a=this.art=document.createElement('canvas');a.width=this.w;a.height=this.h;this.g=a.getContext('2d');let i=0;const n=live().length;for(const p of live())this.put(p,i++/n*6.283)},
-    put(p,a){p.x=this.w/2+Math.cos(a)*420;p.y=this.h/2+Math.sin(a)*240;p.vx=p.vy=p.ax=p.ay=0;fresh(p);p.inPaint=this.grid},
+    put(p,a){p.x=this.w/2+Math.cos(a)*630;p.y=this.h/2+Math.sin(a)*360;p.vx=p.vy=p.ax=p.ay=0;fresh(p);p.inPaint=this.grid},
     join(p){if(p.inPaint!==this.grid)this.put(p,p.n*2.4)},
     view(){return{v:'tilt'}},msg:steer,
     dab(p,x,y,r){
       /* p = null wipes the paint away */
-      const g=this.g,n=p?p.n:-1;g.globalCompositeOperation=p?'source-over':'destination-out';g.fillStyle=p?p.color:'#000';g.beginPath();g.arc(x,y,r,0,7);g.fill();
-      for(let j=Math.max(0,(y-r)/10|0);j<=Math.min(77,(y+r)/10);j++)for(let i=Math.max(0,(x-r)/10|0);i<=Math.min(159,(x+r)/10);i++){
-        if((i*10+5-x)**2+(j*10+5-y)**2>r*r)continue;const k=j*160+i,o=this.grid[k];if(o===n)continue;if(o>=0)this.cnt[o]--;this.grid[k]=n;if(p)this.cnt[n]=(this.cnt[n]||0)+1}},
+      const g=this.g,n=p?p.n:-1,X=this.w/10,Y=this.h/10;g.globalCompositeOperation=p?'source-over':'destination-out';g.fillStyle=p?p.color:'#000';g.beginPath();g.arc(x,y,r,0,7);g.fill();
+      for(let j=Math.max(0,(y-r)/10|0);j<=Math.min(Y-1,(y+r)/10);j++)for(let i=Math.max(0,(x-r)/10|0);i<=Math.min(X-1,(x+r)/10);i++){
+        if((i*10+5-x)**2+(j*10+5-y)**2>r*r)continue;const k=j*X+i,o=this.grid[k];if(o===n)continue;if(o>=0)this.cnt[o]--;this.grid[k]=n;if(p)this.cnt[n]=(this.cnt[n]||0)+1}},
     pct(p){return(this.cnt[p.n]||0)/this.grid.length*100},
     step(dt){
       const ps=live();this.t-=dt;this.sp-=dt;
-      if(this.sp<0&&this.items.length<4+ps.length/2){this.sp=1+Math.random()*1.4;const w={big:5,fast:3,bomb:3,rain:2,small:2,slow:2};if(ps.length>1)w.erase=w.ice=2.5;
+      if(this.sp<0&&this.items.length<6+ps.length/2){this.sp=1+Math.random()*1.4;const w={big:5,fast:3,bomb:3,rain:2,small:2,slow:2};if(ps.length>1)w.erase=w.ice=2.5;
         this.items.push({k:pickOne(w),x:70+Math.random()*(this.w-140),y:70+Math.random()*(this.h-150),a:0})}
       for(const p of ps)effects(p,dt);
-      const was=ps.map(p=>[p.x,p.y]);roll(ps,dt,this.R,0,0,this.w,this.h);
+      const was=ps.map(p=>[p.x,p.y]);roll(ps,dt,this.R,0,0,this.w,this.h,this.Z);
       ps.forEach((p,i)=>{
         const rub=p.fx.erase,r=this.R*(rub?Math.max(1.6,p.size):p.size),[a,b]=was[i],n=Math.ceil(Math.hypot(p.x-a,p.y-b)/(r*.4))||1;
         for(let j=1;j<=n;j++)this.dab(rub?null:p,a+(p.x-a)*j/n,b+(p.y-b)*j/n,r)});
-      this.items=this.items.filter(q=>{q.a=Math.min(1,q.a+dt*4);const p=ps.find(p=>Math.hypot(p.x-q.x,p.y-q.y)<this.R+34);if(!p)return true;this.use(p,q.k,ps);return false});
+      this.items=this.items.filter(q=>{q.a=Math.min(1,q.a+dt*4);const p=ps.find(p=>Math.hypot(p.x-q.x,p.y-q.y)<this.R+34*this.Z);if(!p)return true;this.use(p,q.k,ps);return false});
       if(this.t<=0){const r=[...players.values()].filter(p=>this.cnt[p.n]).sort((a,b)=>this.cnt[b.n]-this.cnt[a.n]);for(const p of r)p.score=Math.round(this.pct(p));
         const bare=100-r.reduce((a,p)=>a+this.pct(p),0),best=r.length===1&&record('paint-'+opt('paint','time'),r[0].score);
         finish(()=>[!r.length?tr('Nobody painted'):r.length>1?(this.cnt[r[0].n]===this.cnt[r[1].n]?tr('It is a draw!'):tr('{0} wins!',r[0].name)):tr('You painted {0}%',r[0].score),best?best():tr('Share of the floor'),[...r.map(p=>({name:p.name,color:p.color,v:this.pct(p).toFixed(1)+'%'})),{name:tr('Unpainted'),color:'#cfc6dd',v:Math.max(0,bare).toFixed(1)+'%'}]])}},
@@ -2750,8 +2761,8 @@ function hostApp(){
       c.fillStyle=xmas?'#14365f':'#24103f';c.fillRect(0,0,W,H);const k=this.k(),[ox,oy]=this.at(0,0);
       c.save();c.translate(ox,oy);c.scale(k,k);c.beginPath();c.roundRect(0,0,this.w,this.h,24);c.clip();
       c.fillStyle=xmas?'#3b6496':'#4a3568';c.fillRect(0,0,this.w,this.h);c.drawImage(this.art,0,0);
-      for(const q of this.items)item(q,'#fff');
-      for(const p of live()){if(p.fx)rings(p,this.R);blob(p,p.x,p.y,this.R,p.ax,p.ay,Math.min(1,Math.hypot(p.vx,p.vy)/TOP))}
+      for(const q of this.items){c.save();c.translate(q.x,q.y);c.scale(this.Z,this.Z);item({...q,x:0,y:0},'#fff');c.restore()}
+      for(const p of live()){if(p.fx)rings(p,this.R);blob(p,p.x,p.y,this.R,p.ax,p.ay,Math.min(1,Math.hypot(p.vx,p.vy)/TOP/this.Z),36)}
       c.restore();
       /* share of the floor, as one bar */
       const bw=W-600,bx=40;let x=bx;c.fillStyle='#ffffff2e';c.beginPath();c.roundRect(bx,26,bw,56,18);c.fill();c.save();c.beginPath();c.roundRect(bx,26,bw,56,18);c.clip();
@@ -2763,40 +2774,42 @@ function hostApp(){
   GAMES.tennis={title:'Tennis',d3:true,from:'3d',min:1,how:'Your player runs, you swing when the ball arrives. The ball goes the way you swing.',
     tip:'Swing to the left, it goes left. Swing upwards, it goes straight. Faster swing, faster ball',sub:'Two at a time, or against the computer',opts:[{k:'pts',label:'Play to',vals:[[3,'3'],[5,'5'],[7,'7']],def:5}]};
   GAMES.golf={title:'Mini Golf 3D',d3:true,from:'3d',min:1,how:'Take turns. Hold the button, swing your phone back, then through the ball.',
-    tip:'Mind the wind and the slopes: they change every game. Fewest shots wins',sub:'In turns, 1 or more',opts:[{k:'holes',label:'Holes',vals:[[1,'1'],[3,'3'],[5,'5']],def:3}]};
+    tip:'The further back you swing, the harder the shot. Mind the wind and the slopes',sub:'In turns, 1 or more',opts:[{k:'holes',label:'Holes',vals:[[1,'1'],[3,'3'],[5,'5']],def:3}]};
   const ROUNDS={k:'rounds',label:'Rounds',vals:[[3,'3'],[5,'5'],[7,'7']],def:3};
   GAMES.laugh={title:'Punchline Panic',from:'party',min:2,how:'Finish the silly sentence on your phone. Then everyone votes for the funniest answer.',
     tip:'A point for every vote, one more for the best answer; the last round counts double',sub:'Funny answers, 2 or more',opts:[ROUNDS]};
   GAMES.fibs={title:'Fib Factory',from:'party',min:2,how:'A true fact has a word missing. Invent a fake answer, then find the real one.',
     tip:'3 points for finding the truth, 2 for everyone you fool; the last round counts double',sub:'Bluff trivia, 2 or more',opts:[ROUNDS]};
-  GAMES.museum={title:'Museum of Nonsense',from:'party',min:2,how:'Everyone draws something odd. The others invent titles, then look for the real one.',
-    tip:'3 points for the real title, 2 for everyone you fool, 2 to the artist for each right guess',sub:'Drawing bluff, 2 or more',opts:[{k:'time',label:'Drawing time',vals:[[60,'1 min'],[90,'1.5 min'],[120,'2 min']],def:90}]};
-  const FILES={'3d':()=>import('./games3d.js'),party:()=>import('./party.js')},loaded={};
+  GAMES.museum={title:'Museum of Nonsense',from:'party',min:3,how:'Everyone draws something odd. The others invent titles, then look for the real one.',
+    tip:'3 points for the real title, 2 for everyone you fool, 2 to the artist for each right guess',sub:'Drawing bluff, 3 or more',opts:[{k:'time',label:'Drawing time',vals:[[60,'1 min'],[90,'1.5 min'],[120,'2 min']],def:90}]};
+  GAMES.tanks={title:'Crumb Patrol',from:'tanks',min:1,how:'Drive toy tanks and guard the cookie jar. Stop every robot vacuum before they empty it!',
+    tip:'Biscuit walls break, books do not. Hold your phone sideways: joystick on the left, fire on the right',sub:'Tanks, together, 1 or more',opts:[{k:'levels',label:'Levels',vals:[[1,'1'],[3,'3'],[5,'5']],def:3}]};
+  const FILES={tanks:()=>import('./tanks.js'),'3d':()=>import('./games3d.js'),party:()=>import('./party.js')},loaded={};
   const load=f=>loaded[f]=loaded[f]||FILES[f]().then(m=>{const q=m.default({canvas:$('stage3'),c,text,circle,pop,beep,send,live,players,finish,record,opt,tr,lang:()=>lang,xmas:()=>xmas,views,view,size:()=>({W,H})});for(const k in q)Object.assign(GAMES[k],q[k])}).catch(e=>{delete loaded[f];throw e});
 
   /* any of the languages counts as a correct guess */
-  const WORDS=`cat/kot/gato|dog/pies/cachorro|house/dom/casa|tree/drzewo/árvore|sun/słońce/sol|moon/księżyc/lua|fish/ryba/peixe|car/samochód/carro|bike/rower/bicicleta|guitar/gitara/violão|pizza/pizza/pizza|banana/banan/banana|apple/jabłko/maçã|flower/kwiat/flor|boat/łódka/barco|airplane/samolot/avião|snowman/bałwan/boneco de neve|umbrella/parasol/guarda-chuva|glasses/okulary/óculos|clock/zegar/relógio|key/klucz/chave|elephant/słoń/elefante|snake/wąż/cobra|spider/pająk/aranha|crown/korona/coroa|ghost/duch/fantasma|rocket/rakieta/foguete|castle/zamek/castelo|bridge/most/ponte|mountain/góra/montanha|beach/plaża/praia|ice cream/lody/sorvete|coffee/kawa/café|bread/chleb/pão|cheese/ser/queijo|chicken/kurczak/galinha|cow/krowa/vaca|pig/świnia/porco|horse/koń/cavalo|butterfly/motyl/borboleta|heart/serce/coração|eye/oko/olho|hand/ręka/mão|shoe/but/sapato|hat/kapelusz/chapéu|ladder/drabina/escada|train/pociąg/trem|rainbow/tęcza/arco-íris|volcano/wulkan/vulcão|handstand/stanie na rękach/parada de mão|Santa/Mikołaj/Papai Noel|gift/prezent/presente|candle/świeca/vela|cactus/kaktus/cacto|turtle/żółw/tartaruga|octopus/ośmiornica/polvo|robot/robot/robô|scissors/nożyczki/tesoura|bed/łóżko/cama|phone/telefon/telefone`.split('|').map(w=>w.split('/'));
+  const WORDS=`cat/kot/gato|dog/pies/cachorro|house/dom/casa|tree/drzewo/árvore|sun/słońce/sol|moon/księżyc/lua|fish/ryba/peixe|car/samochód/carro|bike/rower/bicicleta|guitar/gitara/violão|pizza/pizza/pizza|banana/banan/banana|apple/jabłko/maçã|flower/kwiat/flor|boat/łódka/barco|airplane/samolot/avião|snowman/bałwan/boneco de neve|umbrella/parasol/guarda-chuva|glasses/okulary/óculos|clock/zegar/relógio|key/klucz/chave|elephant/słoń/elefante|snake/wąż/cobra|spider/pająk/aranha|crown/korona/coroa|ghost/duch/fantasma|rocket/rakieta/foguete|castle/zamek/castelo|bridge/most/ponte|mountain/góra/montanha|beach/plaża/praia|ice cream/lody/sorvete|coffee/kawa/café|bread/chleb/pão|cheese/ser/queijo|chicken/kurczak/galinha|cow/krowa/vaca|pig/świnia/porco|horse/koń/cavalo|butterfly/motyl/borboleta|heart/serce/coração|eye/oko/olho|hand/ręka/mão|shoe/but/sapato|hat/kapelusz/chapéu|ladder/drabina/escada|train/pociąg/trem|rainbow/tęcza/arco-íris|volcano/wulkan/vulcão|handstand/stanie na rękach/parada de mão|Santa/Mikołaj/Papai Noel|gift/prezent/presente|candle/świeca/vela|cactus/kaktus/cacto|turtle/żółw/tartaruga|octopus/ośmiornica/polvo|robot/robot/robô|scissors/nożyczki/tesoura|bed/łóżko/cama|phone/telefon/telefone|ball/piłka/bola|balloon/balon/balão|star/gwiazda/estrela|cloud/chmura/nuvem|rain/deszcz/chuva|snow/śnieg/neve|fire/ogień/fogo|lightning/błyskawica/raio|planet/planeta/planeta|island/wyspa/ilha|river/rzeka/rio|leaf/liść/folha|mushroom/grzyb/cogumelo|grass/trawa/grama|rose/róża/rosa|sunflower/słonecznik/girassol|palm tree/palma/palmeira|desert/pustynia/deserto|cave/jaskinia/caverna|wave/fala/onda|lion/lew/leão|tiger/tygrys/tigre|bear/niedźwiedź/urso|monkey/małpa/macaco|giraffe/żyrafa/girafa|zebra/zebra/zebra|rabbit/królik/coelho|mouse/mysz/rato|hedgehog/jeż/ouriço|fox/lis/raposa|wolf/wilk/lobo|frog/żaba/sapo|duck/kaczka/pato|owl/sowa/coruja|penguin/pingwin/pinguim|parrot/papuga/papagaio|shark/rekin/tubarão|whale/wieloryb/baleia|dolphin/delfin/golfinho|crab/krab/caranguejo|snail/ślimak/caracol|bee/pszczoła/abelha|ant/mrówka/formiga|ladybird/biedronka/joaninha|sheep/owca/ovelha|goat/koza/cabra|camel/wielbłąd/camelo|crocodile/krokodyl/crocodilo|bat/nietoperz/morcego|dinosaur/dinozaur/dinossauro|kangaroo/kangur/canguru|squirrel/wiewiórka/esquilo|swan/łabędź/cisne|worm/dżdżownica/minhoca|egg/jajko/ovo|carrot/marchewka/cenoura|tomato/pomidor/tomate|potato/ziemniak/batata|onion/cebula/cebola|cherry/wiśnia/cereja|strawberry/truskawka/morango|grapes/winogrona/uvas|pear/gruszka/pera|lemon/cytryna/limão|pineapple/ananas/abacaxi|watermelon/arbuz/melancia|cake/tort/bolo|cookie/ciastko/biscoito|doughnut/pączek/rosquinha|hamburger/hamburger/hambúrguer|hot dog/hot dog/cachorro-quente|chips/frytki/batata frita|sandwich/kanapka/sanduíche|soup/zupa/sopa|lollipop/lizak/pirulito|popcorn/popcorn/pipoca|milk/mleko/leite|bottle/butelka/garrafa|cup/kubek/caneca|fork/widelec/garfo|spoon/łyżka/colher|knife/nóż/faca|plate/talerz/prato|pot/garnek/panela|fridge/lodówka/geladeira|table/stół/mesa|chair/krzesło/cadeira|sofa/kanapa/sofá|lamp/lampa/lâmpada|door/drzwi/porta|window/okno/janela|mirror/lustro/espelho|bath/wanna/banheira|toilet/toaleta/privada|toothbrush/szczoteczka do zębów/escova de dentes|soap/mydło/sabonete|comb/grzebień/pente|broom/miotła/vassoura|bucket/wiadro/balde|hammer/młotek/martelo|saw/piła/serrote|screw/śruba/parafuso|nail/gwóźdź/prego|rope/lina/corda|book/książka/livro|pencil/ołówek/lápis|letter/list/carta|newspaper/gazeta/jornal|backpack/plecak/mochila|computer/komputer/computador|television/telewizor/televisão|camera/aparat/câmera|headphones/słuchawki/fones de ouvido|battery/bateria/bateria|light bulb/żarówka/lâmpada elétrica|magnet/magnes/ímã|bus/autobus/ônibus|tram/tramwaj/bonde|tractor/traktor/trator|motorbike/motocykl/moto|helicopter/helikopter/helicóptero|ship/statek/navio|submarine/łódź podwodna/submarino|scooter/hulajnoga/patinete|skateboard/deskorolka/skate|wheel/koło/roda|anchor/kotwica/âncora|tent/namiot/barraca|lighthouse/latarnia morska/farol|windmill/wiatrak/moinho|church/kościół/igreja|school/szkoła/escola|tower/wieża/torre|pyramid/piramida/pirâmide|fence/płot/cerca|road/droga/estrada|traffic lights/sygnalizacja świetlna/semáforo|swing/huśtawka/balanço|slide/zjeżdżalnia/escorregador|kite/latawiec/pipa|drum/bęben/tambor|piano/pianino/piano|trumpet/trąbka/trompete|violin/skrzypce/violino|football goal/bramka/gol|medal/medal/medalha|dice/kostka do gry/dado|teddy bear/miś/ursinho|doll/lalka/boneca|puzzle/puzzle/quebra-cabeça|nose/nos/nariz|ear/ucho/orelha|mouth/usta/boca|tooth/ząb/dente|foot/stopa/pé|bone/kość/osso|beard/broda/barba|moustache/wąsy/bigode|trousers/spodnie/calças|T-shirt/koszulka/camiseta|dress/sukienka/vestido|sock/skarpetka/meia|glove/rękawiczka/luva|scarf/szalik/cachecol|tie/krawat/gravata|button/guzik/botão|ring/pierścionek/anel|watch/zegarek/relógio de pulso|bow/kokarda/laço|bag/torba/bolsa|pirate/pirat/pirata|king/król/rei|witch/czarownica/bruxa|wizard/czarodziej/mago|angel/anioł/anjo|devil/diabeł/diabo|dragon/smok/dragão|mermaid/syrena/sereia|unicorn/jednorożec/unicórnio|vampire/wampir/vampiro|astronaut/astronauta/astronauta|clown/klaun/palhaço|knight/rycerz/cavaleiro|baby/niemowlę/bebê|flag/flaga/bandeira|map/mapa/mapa|treasure/skarb/tesouro|sword/miecz/espada|bell/dzwonek/sino|money/pieniądze/dinheiro`.split('|').map(w=>w.split('/'));
   const plain=s=>String(s).toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
   const said=w=>[...new Set(lang==='pl'?[w[1],w[0],w[2]]:w)].join(' / ');          // the room's language first
   GAMES.draw={title:'Sketchy',how:'One draws on their phone, everyone else types guesses.',
-    tip:'Guess in English, Polish or Portuguese',sub:'Draw and guess, 2 or more',min:2,opts:[{k:'time',label:'Per drawing',vals:[[45,'45 s'],[70,'70 s'],[100,'100 s']],def:70}],
+    tip:'The first right guess ends the round. Guess in English, Polish or Portuguese',sub:'Draw and guess, 2 or more',min:2,opts:[{k:'time',label:'Per drawing',vals:[[45,'45 s'],[70,'70 s'],[100,'100 s']],def:70}],
     start(){this.q=live().sort(()=>Math.random()-.5).slice(0,8);this.bag=[...WORDS].sort(()=>Math.random()-.5);this.r=0;this.total=this.q.length;this.next()},
     next(){let p;do p=this.q.shift();while(p&&!p.on);
       if(!p||live().length<2)return finish(()=>[tr('Everyone had a go'),'']);
-      this.r++;this.by=p;this.w=this.bag.pop();this.t=this.T=opt('draw','time');this.lines=[];this.ok=new Set;this.feed=[];this.rev=0;views()},
-    join(p){},leave(p){if(p===this.by&&!this.rev)this.reveal();else this.check()},
-    view(p){if(this.rev)return{v:'wait',text:tr('It was {0}',said(this.w))};
-      if(p===this.by)return{v:'draw',word:said(this.w),r:this.r};
-      return this.ok.has(p)?{v:'wait',text:tr('You got it! Keep it secret.')}:{v:'guess',by:this.by.name,r:this.r}},
+      this.r++;this.by=p;this.w=this.bag.pop();this.t=this.T=opt('draw','time');this.lines=[];this.won=null;this.feed=[];this.rev=0;views()},
+    join(p){},leave(p){if(!this.rev&&(p===this.by||live().length<2))this.reveal()},
+    view(p){if(this.rev)return{v:'wait',text:tr('It was {0}',said(this.w)),sub:this.won?tr('{0} guessed it!',this.won.name):tr('Nobody guessed it')};
+      if(p===this.by)return{v:'draw',word:said(this.w),r:this.r,skip:1};
+      return{v:'guess',by:this.by.name,r:this.r}},
     msg(p,m){
       if(this.rev)return;
       if(p===this.by){
-        if(m.t==='d'&&Array.isArray(m.p)){if(m.s||!this.lines.length)this.lines.push({c:/^#[0-9a-f]{6}$/.test(m.c)?m.c:'#24103f',p:[]});const l=this.lines[this.lines.length-1];for(const v of m.p.slice(0,400))l.p.push(clamp(num(v),0,1))}
-        if(m.t==='clear')this.lines=[];return}
-      if(m.t==='guess'&&!this.ok.has(p)){const g=String(m.g||'').trim().slice(0,30);if(!g)return;
-        if(this.w.some(w=>plain(w)===plain(g))){this.ok.add(p);p.score+=2+Math.ceil(this.t/this.T*5);this.by.score+=2;this.feed.push([p,'',1]);beep(780,.25);send(p,{t:'buzz',ms:80});view(p);this.check()}
+        if(m.t==='d'&&Array.isArray(m.p)){if(m.s||!this.lines.length)this.lines.push({c:/^#[0-9a-f]{6}$/.test(m.k)?m.k:'#24103f',p:[]});const l=this.lines[this.lines.length-1];for(const v of m.p.slice(0,400))l.p.push(clamp(num(v),0,1))}
+        if(m.t==='clear')this.lines=[];
+        if(m.t==='skip'){this.bag.unshift(this.w);this.w=this.bag.pop();this.lines=[];this.t=this.T;this.feed.push([p,tr('another word, please!')]);this.feed=this.feed.slice(-9);view(p)}return}
+      if(m.t==='guess'){const g=String(m.g||'').trim().slice(0,30);if(!g)return;
+        if(this.w.some(w=>plain(w)===plain(g))){this.won=p;p.score+=2+Math.ceil(this.t/this.T*5);this.by.score+=2;this.feed.push([p,'',1]);beep(780,.25);send(p,{t:'buzz',ms:80});this.reveal()}
         else this.feed.push([p,g]);this.feed=this.feed.slice(-9)}},
-    check(){if(this.rev)return;const o=live().filter(p=>p!==this.by);if(o.every(p=>this.ok.has(p)))this.reveal()},
     reveal(){this.rev=4.5;views()},
     step(dt){if(this.rev){this.rev-=dt;if(this.rev<=0)this.next();return}this.t-=dt;if(this.t<=0)this.reveal()},
     draw(){
@@ -2808,13 +2821,14 @@ function hostApp(){
       for(const l of this.lines){c.strokeStyle=l.c;c.beginPath();for(let i=0;i<l.p.length;i+=2){const a=x+l.p[i]*w,b=y+l.p[i+1]*hh;i?c.lineTo(a,b):(c.moveTo(a,b),c.lineTo(a+.1,b))}c.stroke()}
       const fx=x+w+40;this.feed.forEach(([p,g,ok],i)=>{const yy=150+i*62;if(ok)g=tr('got it!');circle(fx+16,yy,16,p.color);F(32,ok?800:500);c.textAlign='left';c.fillStyle='#24103f';c.fillText(p.name+': '+g,fx+44,yy,W-fx-64)});
       if(!this.feed.length)text(tr('Type your guesses!'),fx,150,34,'#24103f','left');
-      if(this.rev){c.fillStyle='#24103fe6';c.beginPath();c.roundRect(x+30,y+hh/2-80,w-60,160,28);c.fill();F(58);const s=said(this.w);c.fillStyle='#ffd23f';c.textAlign='center';c.fillText(s,x+w/2,y+hh/2,w-110)}
+      if(this.rev){c.fillStyle='#24103fe6';c.beginPath();c.roundRect(x+30,y+hh/2-80,w-60,160,28);c.fill();F(58);const s=said(this.w);c.fillStyle='#ffd23f';c.textAlign='center';c.fillText(s,x+w/2,y+hh/2-22,w-110);text(this.won?tr('{0} guessed it!',this.won.name):tr('Nobody guessed it'),x+w/2,y+hh/2+42,36,this.won?this.won.color:'#fff')}
     }};
 
   /* ---- flow ---- */
-  let state='lobby',game=null,key='coins',intro=0,xmas=store.get('xmas')==='1';
+  let state='lobby',game=null,key='coins',intro=0,brief=0,       // brief: when the explanation appeared; 0 once somebody tapped it away
+    xmas=store.get('xmas')==='1';
   function record(k,v){const b=+(store.get('best-'+k)||0);if(v>b){store.set('best-'+k,v);return()=>tr('New record!')}return()=>tr('Record to beat: {0}',b)}
-  function ui(){const l=state==='lobby',e=state==='end',run=!l&&!e;document.body.classList.toggle('run',run);$('lobby').hidden=!l;$('who').hidden=run;$('xm').style.visibility=l?'visible':'hidden';$('stage3').hidden=l||!game||!game.d3;$('xmas').hidden=run;$('end').hidden=!e;$('mini').hidden=!run;$('quit').hidden=!run;$('mini').style.visibility='';cv.style.visibility=l?'hidden':'visible';if(!l&&!e)$('full').hidden=true;else $('full').hidden=false}
+  function ui(){const l=state==='lobby',e=state==='end',run=!l&&!e;document.body.classList.toggle('run',run);$('lobby').hidden=!l;$('who').hidden=run;$('xm').style.visibility=l?'visible':'hidden';$('stage3').hidden=l||!game||!game.d3;$('xmas').hidden=run;$('lang').hidden=!l;$('end').hidden=!e;$('mini').hidden=!run;$('quit').hidden=!run;$('mini').style.visibility='';cv.style.visibility=l?'hidden':'visible';if(!l&&!e)$('full').hidden=true;else $('full').hidden=false}
   let busy=false;
   async function go(){
     if(busy||!all()||state==='intro'||state==='play')return;
@@ -2822,8 +2836,11 @@ function hostApp(){
     if(g.from){busy=true;$('need').textContent=$('endN').textContent=tr('Loading the game…');try{await load(g.from)}catch(e){console.error(e);$('need').textContent=$('endN').textContent=tr(g.d3?'This browser could not start 3D. Try Chrome, or pick another game.':'The game did not load. Check the internet and press Start again.');return}finally{busy=false}if(!all())return lobby()}
     game=g;pops=[];for(const p of players.values()){p.score=0;p.ready=false}
     for(const[id,p]of players)if(!p.on)players.delete(id);
-    state='intro';intro=3;beep(440);game.start();if(state==='intro'){ui();views()}
+    state='intro';intro=3;brief=performance.now();beep(440);game.start();if(state==='intro'){ui();views()}
   }
+  /* the first moment does not count, so a second tap on Start cannot skip the explanation */
+  function understood(){if(state==='intro'&&brief&&performance.now()-brief>1200){brief=0;intro=3;beep(440);views()}}
+  $('stage').onclick=understood;addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' ')understood()});
   function menu(){state='lobby';game=null;ui();changed()}
   /* make() returns [title, line below, rows]; it runs again when the language changes */
   let made;
@@ -2849,14 +2866,14 @@ function hostApp(){
     for(const p of players.values())p.hop=Math.max(0,p.hop-dt*3);
     if(xmas)snow(dt,now);
     if(state!=='lobby'){
-      if(state==='intro'){const b=Math.ceil(intro);intro-=Math.min(1,real);if(Math.ceil(intro)<b&&b<=4)beep(440);if(intro<=0){state='play';beep(880,.3);views()}}
+      if(state==='intro'){if(!brief){const b=Math.ceil(intro);intro-=Math.min(1,real);if(Math.ceil(intro)<b&&b<=4)beep(440);if(intro<=0){state='play';beep(880,.3);views()}}}
       else if(state==='play')game.step(dt);
       c.setTransform(S,0,0,S,0,0);if(game){if(game.d3)c.clearRect(0,0,W,H);game.draw();drawPops(dt)}
-      if(state==='intro'){c.fillStyle='#24103fd9';c.fillRect(0,0,W,H);line(game.title,H*.3,130,'#ffd23f');line(game.how,H*.47,44);line(game.tip,H*.55,36);text(Math.ceil(Math.min(intro,3)),W/2,H*.76,150,'#fff')}
+      if(state==='intro'){c.fillStyle='#24103fd9';c.fillRect(0,0,W,H);line(game.title,H*.3,130,'#ffd23f');line(game.how,H*.47,44);line(game.tip,H*.55,36);brief?line('Read it? Tap the button on your phone to begin.',H*.76,48,'#9be564'):text(Math.ceil(Math.min(intro,3)),W/2,H*.76,150,'#fff')}
     }
     requestAnimationFrame(frame)}
   {const g=store.get('last-game');if(g&&Object.hasOwn(GAMES,g))key=g}
-  if(window.__BROKERS)window.__sofa={GAMES,players,speak,get state(){return state}};   // only for the test
+  if(window.__BROKERS)window.__sofa={GAMES,players,speak,get state(){return state},get brief(){return!!brief}};   // only for the test
   pickX();ui();lobby();open();awake();setTimeout(()=>{for(const f in FILES)load(f).catch(()=>{})},2500);requestAnimationFrame(frame);
   addEventListener('beforeunload',e=>{if(live().length)e.preventDefault()});
 }
@@ -2869,6 +2886,7 @@ function phoneApp(code){
   let id=store.get('sofa-id');if(!id){id=Math.random().toString(36).slice(2)+Date.now().toString(36);store.set('sofa-id',id)}
   if(window.__PID)id=window.__PID;
   let name=store.get('sofa-name')||'',joined=false,link=null,cid='',live=false,bi=0,fails=0,keys,view={},sensor=false,beta0=null,ori={b:0,g:0},timer,lastPong=0;
+  /* c is always the connection id, so no message may use c for anything else */
   const send=m=>{if(live&&link)link.send('/h',{...m,c:cid})};
   /* tx: text that follows the language, [English, fill-ins]; phx: the same for a placeholder */
   const put=(e,...a)=>{e.tx=a;e.textContent=tr(...a);return e};
@@ -2878,14 +2896,14 @@ function phoneApp(code){
   const net=el('div',{className:'net'}),langB=el('button',{type:'button',textContent:lang==='pl'?'English':'Polski'}),foot=el('div',{className:'foot'},net,langB);
   langB.onclick=()=>{relang(lang==='pl'?'en':'pl');send({t:'lang',l:lang})};
   let upd=null;
-  const show=(...k)=>{clearInterval(timer);onOri=onSwing=upd=null;root.classList.remove('scroll');root.replaceChildren(...k,foot)};
+  const show=(...k)=>{clearInterval(timer);onOri=onSwing=upd=null;root.classList.remove('scroll');foot.prepend(net);root.replaceChildren(...k,foot)};
 
   function form(msg){
     const inp=el('input',{id:'nm',maxLength:12,phx:'Your name',value:name,autocomplete:'off'});
     const go=el('button',{tx:'Join',type:'submit'});
     const f=el('form',{},inp,go);
-    f.onsubmit=e=>{e.preventDefault();name=inp.value.trim();store.set('sofa-name',name);inp.blur();askMotion();joined=true;awake();show(el('h1',{tx:'Connecting…'}));bi=fails=0;connect()};
-    show(el('h1',{textContent:'Sofa Club'}),el('p',{tx:msg||'If your phone asks for motion access, allow it: that is how you steer and swing.'}),f)
+    f.onsubmit=e=>{e.preventDefault();name=inp.value.trim();store.set('sofa-name',name);inp.blur();askMotion();joined=true;awake();show(el('h1',{tx:'Connecting…'}));bi=best;fails=0;connect()};
+    langB.hidden=false;show(el('h1',{textContent:'Sofa Club'}),el('p',{tx:msg||'If your phone asks for motion access, allow it: that is how you steer and swing.'}),f)
   }
   /* iPhone only gives motion access straight from a tap */
   function askMotion(){
@@ -2896,7 +2914,8 @@ function phoneApp(code){
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
   addEventListener('deviceorientation',e=>{if(e.beta==null)return;sensor=true;ori.b=e.beta;ori.g=e.gamma;
     const a=(e.alpha||0)*Math.PI/180,b=e.beta*Math.PI/180,v=[-Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b)];
-    ptr.push({t:performance.now(),v});if(ptr.length>40)ptr.shift();if(onOri)onOri(v);turning()});
+    /* the time the sensor event was made: steadier than the time we got round to it */
+    const t=e.timeStamp>0&&Math.abs(performance.now()-e.timeStamp)<500?e.timeStamp:performance.now();ptr.push({t,v});if(ptr.length>40)ptr.shift();if(onOri)onOri(v,t);turning()});
   /* motion or touch, one choice for all games, kept on this phone */
   let ctl=store.get('sofa-ctl')==='touch'?'touch':'motion';
   function modes(a,b){
@@ -2904,27 +2923,42 @@ function phoneApp(code){
     /* no motion sensor answering (or access refused): fall back to touch by itself */
     if(ctl==='motion'&&!sensor){const v=view.v;setTimeout(()=>{if(!sensor&&ctl==='motion'&&view.v===v){ctl='touch';V[v](view)}},1500)}
     return s}
-  /* A swing = the phone turning fast (or jolting). We wait for the fastest moment and use the direction it moved in right then,
-     so the backswing and the follow-through do not count. front = the way "straight ahead" is, as an angle. */
-  let sg=null,cool=0,front=null,onSwing=null;
-  const cl=v=>Math.max(-1,Math.min(1,v)),swinging=()=>view.v==='swing'&&ctl==='motion';
+  /* A swing = the top of the phone moving fast. We wait until it is clearly past its fastest moment; the direction is taken from the
+     whole stroke up to then, not from one jumpy moment, and the time of the hit is that fastest moment. front = the way "straight ahead" is, as an angle. */
+  let sg=null,cool=0,quiet,front=null,onSwing=null;
+  const cl=v=>Math.max(-1,Math.min(1,v)),swinging=()=>view.v==='swing'&&ctl==='motion',less=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],long=v=>Math.hypot(...v);
   function turning(){
     const n=ptr.length,b=ptr[n-1];if(!swinging()||b.t<cool)return;let i=n-1;while(i>0&&b.t-ptr[i].t<30)i--;
-    const a=ptr[i],w=b.t>a.t?Math.hypot(b.v[0]-a.v[0],b.v[1]-a.v[1],b.v[2]-a.v[2])/(b.t-a.t)*1000:0;         // radians per second
-    if(!sg){if(w>7)sg={t:b.t,w,a,b,jolt:0};return}
-    if(w>sg.w)Object.assign(sg,{w,a,b});if((sg.w>5&&w<sg.w*.75)||b.t-sg.t>160)fire()}
+    const a=ptr[i],w=b.t>a.t&&b.t-a.t<120?long(less(b.v,a.v))/(b.t-a.t)*1000:0;b.w=w;         // radians per second
+    /* no news from the sensor for a moment, or the phone already on its way back: the swing is over */
+    const dir=less(b.v,a.v);clearTimeout(quiet);quiet=setTimeout(()=>{if(sg&&sg.b)fire()},45);
+    if(!sg){if(w>6)sg={t:b.t,w,b,dir,jolt:0};return}
+    if(sg.dir&&dir[0]*sg.dir[0]+dir[1]*sg.dir[1]+dir[2]*sg.dir[2]<0)return fire();
+    if(w>sg.w)Object.assign(sg,{w,b,dir});if((sg.w>6&&w<sg.w*.8)||b.t-sg.t>280)fire()}
+  /* a jolt only makes a swing harder; on its own it counts as a swing only when the phone does not report its direction */
   addEventListener('devicemotion',e=>{
     if(!swinging())return;let a=e.acceleration,m;if(a&&a.x!=null)m=Math.hypot(a.x,a.y,a.z);else{a=e.accelerationIncludingGravity;if(!a||a.x==null)return;m=Math.abs(Math.hypot(a.x,a.y,a.z)-9.81)}
-    const t=performance.now();if(t<cool)return;if(!sg&&m>16)sg={t,w:0,jolt:m};
-    if(sg){sg.jolt=Math.max(sg.jolt,m);if(t-sg.t>170)fire()}});
+    const t=performance.now();if(t<cool)return;if(!sg&&m>16&&!ptr.length)sg={t,w:0,jolt:m};
+    if(sg){sg.jolt=Math.max(sg.jolt,m);if(!sg.b&&t-sg.t>120)fire()}});
   function fire(){
-    const{w,a,b,jolt}=sg,n=performance.now();sg=null;cool=n+180;let d=0;
-    if(w>4){const f=front??Math.atan2(-b.v[0],b.v[1]);d=Math.atan2((b.v[0]-a.v[0])*Math.cos(f)+(b.v[1]-a.v[1])*Math.sin(f),Math.abs(b.v[2]-a.v[2]))/1.3}
-    swing(Math.max((w-6)/16,(jolt-13)/30),d,b?n-b.t:60)}
+    const{w,b,jolt}=sg,n=performance.now();sg=null;cool=n+180;let d=0;
+    if(b){
+      /* go back from the fastest moment for as long as the phone was already moving fast and the same way */
+      let i=ptr.indexOf(b),j=i-1;while(j>0&&b.t-ptr[j].t<30)j--;if(j<0)j=0;const dir=less(b.v,ptr[j].v);
+      while(j>0&&b.t-ptr[j-1].t<150){const q=less(ptr[j].v,ptr[j-1].v),dt=ptr[j].t-ptr[j-1].t||1;if(long(q)/dt*1000<w*.35||q[0]*dir[0]+q[1]*dir[1]+q[2]*dir[2]<.5*long(q)*long(dir))break;j--}
+      const m=less(b.v,ptr[j].v),f=front??Math.atan2(-b.v[0],b.v[1]);d=Math.atan2(m[0]*Math.cos(f)+m[1]*Math.sin(f),Math.abs(m[2]))/1.3}
+    swing(Math.max((w-5)/16,(jolt-13)/30),d,b?n-b.t:60)}
   /* p = how hard, 0 to 1; d = where the ball should go, -1 left to 1 right; ago = how long ago the swing really was */
   function swing(p,d=0,ago=0){p=Math.max(0,Math.min(1,p));d=cl(d);send({t:'swing',p:+p.toFixed(2),d:+d.toFixed(2),l:Math.round(rtt/2+20+ago)});buzz(15);if(onSwing)onSwing(p,d)}
 
-  let joinT;
+  /* While the player types a name: send a few messages to ourselves through each relay and start with the quicker one.
+     HiveMQ stays first unless the other is clearly better. */
+  async function race(){
+    if(BROKERS.length<2)return;keys=keys||await roomKeys(code);
+    const time=await Promise.all(BROKERS.map(url=>new Promise(ok=>{const me='/p/t'+Math.random().toString(36).slice(2,12),all=[];let at=0;const end=v=>{clearTimeout(tm);l.close();ok(v)},go=()=>{at=performance.now();l.send(me,{t:'echo'})},tm=setTimeout(()=>end(all.length>2?Math.max(...all):1e9),4000);
+      const l=relay(url,keys,me,go,()=>{all.push(performance.now()-at);if(all.length<6)go();else end(all.sort((a,b)=>a-b)[3])},()=>{clearTimeout(tm);ok(1e9)})})));
+    best=time.reduce((b,t,i)=>t<time[b]*.7-10?i:b,0)}
+  let joinT,best=0;race();
   async function connect(){
     clearTimeout(joinT);live=false;if(link)link.close();link=null;
     keys=keys||await roomKeys(code);if(link)return;
@@ -2940,13 +2974,13 @@ function phoneApp(code){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&joined){if(lastPong)lastPong=performance.now();if(live)send({t:'ping'});else connect()}});
 
   function got(m){
-    if(m.t==='pong'){lastPong=performance.now();if(pingAt){rtt=rtt*.6+Math.min(800,lastPong-pingAt)*.4;pingAt=0}return}
+    if(m.t==='pong'){lastPong=performance.now();if(pingAt){rtt=rtt*.6+Math.min(800,lastPong-pingAt)*.4;pingAt=0;put(net,'Delay: {0} ms',Math.round(rtt/2))}return}
     if(m.t==='buzz')return buzz(m.ms);
     if(m.t==='who')return send({t:'join',id,name});
     if(m.t==='bye'){joined=live=false;link.close();return form('This player was opened somewhere else. Tap Join to play here.')}
     if(m.t==='full')return show(el('h1',{tx:'Room is full'}));
     if(m.t==='hi'){clearTimeout(joinT);fails=0;put(net,'');lastPong=performance.now();name=m.name;root.style.setProperty('--me',m.color);return}
-    if(m.t==='view'){if(m.l&&m.l!==lang)relang(m.l);document.body.classList.toggle('xmas',!!m.x);const same=m.v===view.v&&m.r===view.r,was=view;view=m;
+    if(m.t==='view'){if(m.l&&m.l!==lang)relang(m.l);langB.hidden=m.v!=='lobby'||!!m.end;document.body.classList.toggle('xmas',!!m.x);const same=m.v===view.v&&m.r===view.r,was=view;view=m;
       if(same&&m.v==='swing'){setSwing(was);return}
       if(same&&upd)return upd(m);
       if(same&&m.v==='tilt')return;
@@ -2963,7 +2997,16 @@ function phoneApp(code){
     f.onsubmit=e=>{e.preventDefault();if(i.value.trim())say(i.value.trim());i.value='';i.focus()};
     return el('div',{className:'menu'},q,f)})();
 
+  /* the joystick appears wherever the thumb lands; move(x, y) gets -1 to 1. turned() = the screen is drawn a quarter turn to the right */
+  function stick(pad,dot,J,move,turned=()=>false){
+    let o=null;const ring=el('div',{className:'stick',hidden:true});ring.style.cssText=`width:${J*2}px;height:${J*2}px;margin:-${J}px`;pad.prepend(ring);
+    const to=(x,y)=>{dot.style.transform=`translate(${x*J}px,${y*J}px)`;move(x,y)};
+    pad.onpointerdown=e=>{if(o)return;const r=pad.getBoundingClientRect(),t=turned(),x=t?e.clientY-r.top:e.clientX-r.left,y=t?r.right-e.clientX:e.clientY-r.top;pad.setPointerCapture(e.pointerId);o={id:e.pointerId,x:e.clientX,y:e.clientY};ring.hidden=false;ring.style.left=dot.style.left=x+'px';ring.style.top=dot.style.top=y+'px'};
+    pad.onpointermove=e=>{if(!o||e.pointerId!==o.id)return;let x=(e.clientX-o.x)/J,y=(e.clientY-o.y)/J;if(turned())[x,y]=[y,-x];const l=Math.max(1,Math.hypot(x,y));to(x/l,y/l)};
+    pad.onpointerup=pad.onpointercancel=e=>{if(o&&e.pointerId===o.id){o=null;ring.hidden=true;dot.style.left=dot.style.top='50%';to(0,0)}}}
   const V={
+    brief(m){const b=el('button',{className:'big go',tx:'Got it, let’s play!'});b.onclick=()=>{send({t:'okay'});buzz(20)};
+      show(el('h1',{tx:m.title}),el('p',{className:'lead',tx:m.how}),el('p',{className:'lead',tx:m.tip}),el('div',{className:'grow'}),b);buzz(40)},
     lobby(){
       const info=el('p'),rd=el('button',{className:'big'}),go=el('button',{className:'big go',tx:'Start the game'}),own=el('div',{className:'menu'});
       rd.onclick=()=>{send({t:'ready',on:!view.ready});buzz(20)};go.onclick=()=>send({t:'start'});
@@ -2977,22 +3020,29 @@ function phoneApp(code){
           el('p',{tx:'Game'}),...m.games.map(([g,t])=>{const b=el('button',{textContent:(g===m.g?'✓ ':'')+t});b.onclick=()=>send({t:'pick',g});return b})]:[]))};
       upd(view)},
     tilt(){
-      beta0=null;let drag=null,o=null,lx=0,ly=0,lt=0;const touch=ctl==='touch',J=85;
-      const dot=el('div',{id:'dot'}),ring=el('div',{className:'stick',hidden:true}),pad=el('div',{className:'pad'},ring,dot);
-      /* the joystick appears wherever the thumb lands */
-      if(touch){
-        const rest=()=>{o=drag=null;ring.hidden=true;dot.style.left=dot.style.top='50%'};
-        pad.onpointerdown=e=>{if(o)return;const r=pad.getBoundingClientRect();pad.setPointerCapture(e.pointerId);o={id:e.pointerId,x:e.clientX,y:e.clientY};drag={x:0,y:0};ring.hidden=false;ring.style.left=dot.style.left=e.clientX-r.left+'px';ring.style.top=dot.style.top=e.clientY-r.top+'px'};
-        pad.onpointermove=e=>{if(!o||e.pointerId!==o.id)return;let x=(e.clientX-o.x)/J,y=(e.clientY-o.y)/J;const l=Math.max(1,Math.hypot(x,y));drag={x:x/l,y:y/l}};
-        pad.onpointerup=pad.onpointercancel=e=>{if(o&&e.pointerId===o.id)rest()}}
+      beta0=null;const touch=ctl==='touch',J=85,dot=el('div',{id:'dot'}),pad=el('div',{className:'pad'},dot);
+      let lx=0,ly=0,lt=0,late;
+      /* a change goes out at once, but at most every GAP ms; the timer repeats the last one now and then */
+      const GAP=35,out=(x,y)=>{const n=performance.now(),d=Math.hypot(x-lx,y-ly),stop=!x&&!y&&(lx||ly);clearTimeout(late);if(d<.02&&!stop&&n-lt<400)return;
+        if(n-lt<GAP&&!stop){late=setTimeout(()=>pad.isConnected&&tick(),GAP-(n-lt));return}lx=x;ly=y;lt=n;send({t:'tilt',x:+x.toFixed(2),y:+y.toFixed(2)})};
+      const dz=v=>Math.abs(v)<.07?0:(v-Math.sign(v)*.07)/.93;                     // no jump at the edge of the dead zone
+      let at={x:0,y:0};const tick=()=>{
+        if(!touch){if(sensor&&beta0==null)beta0=Math.max(-10,Math.min(55,ori.b));at=sensor?{x:dz(cl(ori.g/24)),y:dz(cl((ori.b-beta0)/20))}:{x:0,y:0};dot.style.transform=`translate(${at.x*pad.clientWidth*.32}px,${at.y*pad.clientHeight*.32}px)`}
+        out(at.x,at.y)};
+      if(touch)stick(pad,dot,J,(x,y)=>{at={x,y};tick()});
       const re=el('button',{tx:'Set this angle as flat',hidden:touch});re.onclick=()=>beta0=ori.b;
       show(modes('Tilt','Joystick'),el('p',{tx:touch?'Put your thumb anywhere below and push.':'Hold the phone flat and tilt it to roll.'}),pad,re);
-      const dz=v=>Math.abs(v)<.07?0:v;
-      timer=setInterval(()=>{
-        if(sensor&&beta0==null)beta0=Math.max(-10,Math.min(55,ori.b));
-        const x=touch?drag?drag.x:0:sensor?dz(cl(ori.g/28)):0,y=touch?drag?drag.y:0:sensor?dz(cl((ori.b-beta0)/24)):0;
-        dot.style.transform=touch?`translate(${x*J}px,${y*J}px)`:`translate(${x*pad.clientWidth*.32}px,${y*pad.clientHeight*.32}px)`;
-        const n=performance.now();if(Math.hypot(x-lx,y-ly)>.025||n-lt>400||(!x&&!y&&(lx||ly))){lx=x;ly=y;lt=n;send({t:'tilt',x:+x.toFixed(2),y:+y.toFixed(2)})}},60)},
+      if(!touch)onOri=tick;timer=setInterval(tick,100)},
+    /* tanks: always drawn sideways, also when the phone keeps its screen upright. Joystick left, fire button right */
+    tank(){
+      const dot=el('div',{id:'dot'}),pad=el('div',{className:'pad'},dot),fire=el('button',{id:'fire',tx:'FIRE'}),info=el('b'),turned=()=>innerHeight>innerWidth;let d=0,on=0;
+      const say=()=>send({t:'drive',d,f:on});
+      /* 1 up, 2 right, 3 down, 4 left; the direction changes only when the thumb is clearly on the other side */
+      stick(pad,dot,60,(x,y)=>{const l=Math.hypot(x,y),a=Math.abs(x),b=Math.abs(y),side=d===2||d===4;let n=0;if(l>.3)n=(side?a*1.25>b:a>b*1.25)?(x>0?2:4):(y>0?3:1);if(n!==d){d=n;if(n)buzz(8);say()}},turned);
+      fire.onpointerdown=e=>{fire.setPointerCapture(e.pointerId);on=1;fire.classList.add('on');buzz(12);say()};fire.onpointerup=fire.onpointercancel=()=>{on=0;fire.classList.remove('on');say()};
+      const bar=el('div',{className:'top'},el('span',{textContent:name}),info);
+      show(el('div',{className:'wide'},bar,el('div',{className:'two'},pad,fire)));bar.append(net);
+      upd=m=>{info.textContent=m.text};upd(view);timer=setInterval(say,300)},
     swing(){
       sw=el('button',{id:'swing'});const touch=ctl==='touch',said=el('p',{tx:touch?'The ball goes the way you swipe.':'The ball goes the way you swing.'});let h=null;
       if(touch){
@@ -3009,48 +3059,57 @@ function phoneApp(code){
       if(!touch)timer=setInterval(()=>{const q=ptr[ptr.length-1];if(!q)return;const v=q.v,e=Math.asin(cl(v[2]));if(Math.hypot(v[0],v[1])<.25&&front!=null)return;const a=Math.atan2(-v[0],v[1]);
         if(front==null)front=a;let y=wrap(a-front);front=wrap(front+y*.01);if(Math.hypot(y-ly,e-le)>.05){ly=y;le=e;send({t:'pose',y:+y.toFixed(2),e:+e.toFixed(2)})}},90)},
     golf(m){
-      const touch=ctl==='touch',putt=m.putt,hit=el('button',{id:'swing'}),idle=touch?'Press, pull down,\nthen flick up':'Hold here,\nswing back,\nthen swing through';
+      const touch=ctl==='touch',putt=m.putt,hit=el('button',{id:'swing'}),idle=touch?'Press, pull down,\nthen flick up':'Hold here,\nswing back:\nfurther = harder,\nthen swing through';
       const say=(t,on,...a)=>{put(hit,t,...a);hit.className=on?'on':''},info=el('p');
       const aim=(t,d)=>{const b=el('button',{tx:t});b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);send({t:'aim',d})};b.onpointerup=b.onpointercancel=()=>send({t:'aim',d:0});return b};
-      show(modes('Swing phone','Swipe'),el('h1',{tx:'Your turn'}),info,el('div',{className:'cols'},aim('◀ Aim',-1),aim('Aim ▶',1)),hit);say(idle);buzz(80);(upd=m=>info.textContent=tr('{0}, {1} m to go. Swing at about {2}% power.',m.club,m.dist,m.need))(m);
-      /* th = club angle from the address position in degrees, + is backswing */
-      let hold=false,done=false,v0=null,nn=null,th=0,max=0,hist=[],lt=0,rel=0,o=null;
-      const back=putt?10:30,least=putt?12:110;
-      const reset=()=>{th=max=0;nn=null;hist=[]};
+      show(modes('Swing phone','Swipe'),el('h1',{tx:'Your turn'}),info,el('div',{className:'cols'},aim('◀ Aim',-1),aim('Aim ▶',1)),hit);say(idle);buzz(80);(upd=m=>info.textContent=tr('{0}, {1} m to go. Swing back to about {2}%.',m.club,m.dist,m.need))(m);
+      /* th = club angle from the address position in degrees, + is backswing. The angle where the swing towards the ball begins is the power,
+         so it can be set calmly and seen before the hit; how fast the phone moves after that does not matter, as long as it is a swing. */
+      let hold=false,done=false,v0=null,nn=null,th=0,top=0,fwd=false,hist=[],trail=[],lt=0,rel=0,o=null,near=false,shown='';
+      const back=putt?7:24,least=putt?28:110,pow=a=>Math.max(.02,Math.min(1,putt?((a-3)/(touch?90:57))**1.6:((a-14)/(touch?120:96))**1.2));
+      const reset=()=>{th=top=0;fwd=false;nn=null;hist=[];trail=[];near=false;shown=''};
       const stop=()=>{hold=false;reset();send({t:'club',on:0});if(!done)say(idle)};
-      const move=(a,dev)=>{
-        const t=performance.now();th=a;max=Math.max(max,a);hist.push({t,a});while(t-hist[0].t>110)hist.shift();
-        const f=hist[0],w=t-f.t>8?(f.a-a)/(t-f.t)*1000:0;                      // degrees per second towards the ball
-        if(max>=back&&a<=6){
-          if(w>=least){const p=Math.max(.03,Math.min(1,putt?(w-10)/(touch?420:260):(w-90)/(touch?900:620)));done=true;hold=false;onOri=null;send({t:'hit',p:+p.toFixed(3),d:+cl(Math.abs(dev)<.1?0:(dev-Math.sign(dev)*.1)*1.4).toFixed(2)});say('{0}% power',1,Math.round(p*100));buzz(60);return}
-          max=0;nn=null;hist=[];say('Too slow.\nSwing back again',1)}
-        if(rel&&t-rel>280)return stop();
-        if(t-lt>65){lt=t;send({t:'club',on:1,a:Math.round(a)})}};
-      onOri=touch?null:v=>{
+      const move=(a,dev,t=performance.now())=>{
+        th=a;hist.push({t,a,dev});while(t-hist[0].t>90)hist.shift();trail.push({t,a});while(t-trail[0].t>180)trail.shift();
+        /* speed towards the ball in degrees per second: a straight line through the last 90 ms */
+        const n=hist.length,mt=hist.reduce((s,q)=>s+q.t,0)/n,ma=hist.reduce((s,q)=>s+q.a,0)/n;let p=0,q=0;for(const h of hist){p+=(h.t-mt)*(h.a-ma);q+=(h.t-mt)**2}const w=q>50?-p/q*1000:0;
+        if(!fwd&&w>=least){fwd=true;top=Math.max(...trail.map(q=>q.a))}              // the swing began a moment ago, at the furthest point
+        else if(fwd&&w<least*.4)fwd=false;
+        if(!fwd)top=Math.max(0,a);                                                   // still setting the power: forwards and backwards both count
+        const pw=top>=back?pow(top):0;
+        if(top>=back&&fwd&&a<=4){const e=hist.reduce((s,q)=>s+q.dev,0)/n,g=Math.abs(e)<.15?0:e-Math.sign(e)*.15;done=true;hold=false;onOri=null;send({t:'hit',p:+pw.toFixed(3),d:+cl(g).toFixed(2)});say('{0}% power',1,Math.round(pw*100));buzz(60);return}
+        else if(pw&&!fwd){const ok=Math.abs(pw-view.need/100)<(putt?.02:.035);if(ok&&!near)buzz(35);near=ok;const k=Math.round(pw*100)+(ok?'!':'');if(k!==shown){shown=k;say(ok?'{0}% power\nNow swing!':'{0}% power',1,Math.round(pw*100))}}
+        else if(shown&&!pw){shown='';say('Swing!',1)}
+        if(rel&&performance.now()-rel>280)return stop();
+        if(t-lt>45){lt=t;send({t:'club',on:1,a:Math.round(a),p:+pw.toFixed(3)})}};
+      onOri=touch?null:(v,t)=>{
         if(!hold||done)return;if(!v0){v0=v;return}
-        const dot=v[0]*v0[0]+v[1]*v0[1]+v[2]*v0[2],x=[v0[1]*v[2]-v0[2]*v[1],v0[2]*v[0]-v0[0]*v[2],v0[0]*v[1]-v0[1]*v[0]],l=Math.hypot(...x);
-        if(!nn){const a=Math.atan2(l,dot)*57.3;if(a<(putt?5:16))return move(a,0);nn=x.map(q=>q/l)}      // the first real move sets the swing plane
+        const x=[v0[1]*v[2]-v0[2]*v[1],v0[2]*v[0]-v0[0]*v[2],v0[0]*v[1]-v0[1]*v[0]],l=Math.hypot(...x),dot=v[0]*v0[0]+v[1]*v0[1]+v[2]*v0[2],away=Math.atan2(l,dot)*57.3;
+        /* the plane of the swing: from the address position to the top of the backswing, so it follows the player's own arc */
+        if(!nn){if(away<(putt?4:14))return move(away,0,t);nn=x.map(q=>q/l)}
+        else if(l>.25&&away>=top-1&&x[0]*nn[0]+x[1]*nn[1]+x[2]*nn[2]>.6*l)nn=x.map(q=>q/l);
         let a=Math.atan2(x[0]*nn[0]+x[1]*nn[1]+x[2]*nn[2],dot)*57.3;a+=360*Math.round((th-a)/360);
-        if(a<-(putt?5:16)&&max<back){nn=nn.map(q=>-q);a=-a}                                               // that was a waggle: the backswing goes the other way
-        move(a,-(v[0]*nn[0]+v[1]*nn[1]+v[2]*nn[2]))};
+        if(a<-(putt?4:14)&&top<back){nn=nn.map(q=>-q);a=-a}                                               // that was a waggle: the backswing goes the other way
+        move(a,-(v[0]*nn[0]+v[1]*nn[1]+v[2]*nn[2]),t)};
       hit.onpointerdown=e=>{if(done)return;hit.setPointerCapture(e.pointerId);reset();hold=true;rel=0;v0=null;o={x:e.clientX,y:e.clientY};say(touch?'Pull down…':'Swing!',1);send({t:'club',on:1,a:0})};
       if(touch)hit.onpointermove=e=>{if(hold&&!done)move((e.clientY-o.y)*.7,(e.clientX-o.x)/160)};
       hit.onpointerup=hit.onpointercancel=()=>{if(!hold)return;const f=hist[0];                          // letting go mid-swing still counts for a moment
-        if(!touch&&f&&max>=back&&f.a-th>8){rel=performance.now();setTimeout(()=>{if(hold&&rel)stop()},320)}else stop()}},
+        if(!touch&&f&&top>=back&&f.a-th>8){rel=performance.now();setTimeout(()=>{if(hold&&rel)stop()},320)}else stop()}},
     draw(m){
       const cv=el('canvas',{id:'ink'});const pal=['#24103f','#e5383b','#1d7afc','#17a34a','#f59e0b'];let col=pal[0],buf=[],ns=false,down=false,px,py;
       const row=el('div',{className:'cols'},...pal.map(k=>{const b=el('button',{ariaLabel:k});b.style.background=k;b.onclick=()=>{col=k;[...row.children].forEach(x=>x.classList.toggle('pick',x===b))};return b}));row.firstChild.classList.add('pick');
-      const clr=el('button',{tx:'Start over'});
+      const clr=el('button',{tx:'Start over'}),skip=el('button',{tx:'SKIP',hidden:!m.skip}),wipe=()=>{buf=[];g.clearRect(0,0,cv.width,cv.height)};
+      skip.onclick=()=>{wipe();send({t:'skip'});buzz(20)};
       const end=el('button',{className:'go',tx:'Done',hidden:!m.done});
       const what=el('h1',{textContent:m.word,className:m.word.length>18?'long':''});
-      show(el('p',{tx:'Draw this:'}),what,cv,row,el('div',{className:'cols'},clr,end));upd=m=>what.textContent=m.word;
+      show(el('p',{tx:'Draw this:'}),what,cv,row,el('div',{className:'cols'},clr,skip,end));upd=m=>{what.textContent=m.word;what.className=m.word.length>18?'long':'';skip.hidden=!m.skip};
       const r0=cv.getBoundingClientRect();cv.width=r0.width*2;cv.height=r0.height*2;const g=cv.getContext('2d');g.lineCap=g.lineJoin='round';
-      const flush=()=>{if(buf.length){send({t:'d',s:ns,c:col,p:buf});buf=[];ns=false}};
+      const flush=()=>{if(buf.length){send({t:'d',s:ns,k:col,p:buf});buf=[];ns=false}};
       const pt=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
         g.strokeStyle=col;g.lineWidth=cv.width*.011;g.beginPath();g.moveTo((px??x)*cv.width,(py??y)*cv.height);g.lineTo(x*cv.width+.1,y*cv.height);g.stroke();px=x;py=y;buf.push(+x.toFixed(4),+y.toFixed(4))};
       cv.onpointerdown=e=>{if(down)return;cv.setPointerCapture(e.pointerId);flush();down=e.pointerId;down=true;ns=true;px=py=undefined;pt(e)};
       cv.onpointermove=e=>{if(down&&e.isPrimary)pt(e)};cv.onpointerup=cv.onpointercancel=()=>{down=false;flush()};
-      clr.onclick=()=>{buf=[];g.clearRect(0,0,cv.width,cv.height);send({t:'clear'})};
+      clr.onclick=()=>{wipe();send({t:'clear'})};
       end.onclick=()=>{flush();send({t:'done'})};
       timer=setInterval(flush,70)},
     guess(m){
@@ -3060,11 +3119,12 @@ function phoneApp(code){
       show(el('h1',{tx:['{0} is drawing',m.by]}),el('p',{tx:'Guess in any of the three languages, as often as you like.'}),f,said);upd=()=>{}},
     /* party games: write an answer; half-finished text is sent along, so it still counts when the time runs out */
     write(m){
-      const inp=el('input',{id:'g',phx:'Your answer',maxLength:60,autocomplete:'off'}),note=el('p',{className:'note'}),f=el('form',{},inp,el('button',{tx:'Send'})),head=el('p'),q=el('h1',{className:'long'}),sub=el('p');let late;
+      const inp=el('input',{id:'g',phx:'Your answer',maxLength:60,autocomplete:'off'}),note=el('p',{className:'note'}),skip=el('button'),f=el('form',{},inp,el('button',{tx:'Send'})),head=el('p'),q=el('h1',{className:'long'}),sub=el('p');let late;
       inp.oninput=()=>{clearTimeout(late);late=setTimeout(()=>{if(inp.isConnected)send({t:'draft',x:inp.value})},300)};
       f.onsubmit=e=>{e.preventDefault();clearTimeout(late);const x=inp.value.trim();if(x)send({t:'answer',x})};
-      show(head,q,sub,f,note);root.classList.add('scroll');buzz(40);
-      upd=m=>{head.textContent=m.head;q.textContent=m.q;sub.textContent=m.sub||'';note.textContent=m.note||'';if(m.note)buzz(90)};upd(m)},
+      skip.onclick=()=>{send({t:'skip'});buzz(20)};
+      show(head,q,sub,f,note,skip);root.classList.add('scroll');buzz(40);
+      upd=m=>{head.textContent=m.head;q.textContent=m.q;sub.textContent=m.sub||'';if(m.note&&m.note!==note.textContent)buzz(90);note.textContent=m.note||'';skip.hidden=!m.skip;skip.disabled=!!(m.skip&&m.skip[2]);if(m.skip)skip.textContent=tr('SKIP this question')+(m.skip[1]>1?' ('+m.skip[0]+'/'+m.skip[1]+')':'')};upd(m)},
     choose(m){
       const head=el('p'),q=el('h1',{className:'long'}),list=el('div',{className:'menu'});show(head,q,list);root.classList.add('scroll');buzz(40);
       upd=m=>{head.textContent=m.head;q.textContent=m.q;list.replaceChildren(...m.list.map(([i,t,own])=>{const b=el('button',{textContent:own?t+' '+tr('(yours)'):t,disabled:!!own});b.onclick=()=>{send({t:'vote',i});buzz(20)};return b}))};upd(m)},

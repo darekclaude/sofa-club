@@ -48,7 +48,7 @@ Once this repository is linked in Netlify, **every push or merge to `main` publi
 
 ## Status (2026-12-25)
 
-- Real phones: one phone has connected. Another was asked to log in, so testing stopped. Likely cause: the Netlify project is still private (Project configuration > General > Visitor access > Project visibility). Not confirmed.
+- Real phones: one phone has connected. Another was asked to log in, so testing stopped; the Netlify project was probably still private then. On 2026-12-25 the live site opened without a login and served the same game as `site/index.html`. Joining with two real phones is still to be confirmed.
 - Simulated: all three games pass the test.
 - Not yet judged on real phones: tilt direction and speed, swing sensitivity.
 - Known small issue: in Sketchy, the drawer sees the pad during the countdown, but strokes made before it ends do not reach the big screen.

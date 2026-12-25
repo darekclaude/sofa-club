@@ -3,38 +3,54 @@
    Every prompt exists in English and Polish side by side, so the language can change in the middle of a round. */
 
 /* English sentence | two spare answers | Polish sentence | two spare answers. Spare answers fill in when few people play. */
-const LINES = `The worst thing to hear from your pilot: _____|Does anyone here know how to land?|Oops, wrong country|Najgorsze, co można usłyszeć od pilota: _____|Czy ktoś z państwa umie lądować?|Ups, nie ten kraj
-A terrible name for a hair salon: _____|Oops, Sorry|Bald by Friday|Fatalna nazwa dla fryzjera: _____|Ups, odrośnie|Łysy do piątku
-The real reason the cat stares at the wall: _____|It is loading an update|The wall started it|Prawdziwy powód, dla którego kot gapi się w ścianę: _____|Pobiera aktualizację|Ściana zaczęła
-A bad thing to say at a wedding: _____|I preferred the last one|Is it too late to vote?|Tego lepiej nie mówić na weselu: _____|Poprzednie było lepsze|Dajcie znać przy następnym
-The secret ingredient in Grandma's soup: _____|Revenge|Yesterday's soup|Tajny składnik zupy babci: _____|Zemsta|Wczorajsza zupa
-The new Olympic sport nobody asked for: _____|Speed queuing|Synchronised yawning|Nowa dyscyplina olimpijska, o którą nikt nie prosił: _____|Zajmowanie leżaków ręcznikiem|Ziewanie synchroniczne
-What your fridge says about you behind your back: _____|Three visits an hour, nothing changes|That yoghurt has a birthday|Co lodówka mówi o tobie za plecami: _____|Zagląda co godzinę, jakby coś przybyło|Ten jogurt ma już urodziny
-The least scary ghost only does this: _____|Folds your laundry badly|Leaves you on read|Najmniej straszny duch na świecie tylko: _____|Krzywo składa pranie|Czyta wiadomości i nie odpisuje
-A sign you should never see in a restaurant: _____|Chef's first day|Fresh fish since 2009|Tabliczka, której nie chcesz zobaczyć w restauracji: _____|Kucharz się uczy|Świeża ryba od 2009 roku
-The first thing aliens will complain about on Earth: _____|The parking|Mondays|Na co najpierw poskarżą się kosmici na Ziemi: _____|Na parkowanie|Na poniedziałki
-A useless superpower: _____|Knowing what soup thinks|Flying, but only downwards|Bezużyteczna supermoc: _____|Rozumienie, co myśli zupa|Latanie, ale tylko w dół
-The worst gift for a mother-in-law: _____|A one-way ticket|A louder doorbell for our house|Najgorszy prezent dla teściowej: _____|Bilet w jedną stronę|Waga z komentarzem głosowym
-What dogs really say when they bark at the postman: _____|Where is my parcel, Greg?|Nice shorts!|Co naprawdę szczeka pies na listonosza: _____|A gdzie moja paczka?|Awizo to sobie wsadź!
-A bad password: _____|password, but sad|The name on my T-shirt|Bardzo słabe hasło do banku: _____|haslo, ale przez samo h|Kartka na monitorze
-The title of my autobiography: _____|I Was Told There Would Be Snacks|Five More Minutes|Tytuł mojej autobiografii: _____|Miało być jedzenie|Jeszcze pięć minut
-A perfume nobody would buy: _____|Wet Dog, by night|Gym Bag No. 7|Perfumy, których nikt nie kupi: _____|Mokry Pies, wersja wieczorowa|Tramwaj w lipcu
-What Santa does on 26 December: _____|Blocks everyone's number|Eats a salad and cries|Co robi Mikołaj 26 grudnia: _____|Blokuje wszystkie numery|Je sałatkę i płacze
-The worst excuse for being late: _____|My stairs were longer today|I was early, but for tomorrow|Najgorsza wymówka za spóźnienie: _____|Dziś schody były dłuższe|To nie spóźnienie, to jutro przed czasem
-A rule in the world's strangest hotel: _____|Pillows must be returned with an apology|No sleeping after 10 pm|Zasada w najdziwniejszym hotelu świata: _____|Poduszkę należy przeprosić|Po 22:00 zakaz spania
-What the robot vacuum is secretly planning: _____|One sock at a time, then the world|A holiday without crumbs|Co po cichu planuje robot sprzątający: _____|Najpierw skarpetki, potem świat|Urlop bez okruszków
-A bad first line for a love letter: _____|To whom it may concern|You were not my first choice, but|Złe pierwsze zdanie listu miłosnego: _____|Szanowna Pani lub Panie|W odpowiedzi na ogłoszenie
-The most disappointing museum: _____|The Museum of Closed Doors|Beige: A History|Najbardziej rozczarowujące muzeum: _____|Muzeum Zamkniętych Drzwi|Beż na przestrzeni wieków
-What is really at the bottom of the sea: _____|All the missing teaspoons|A very wet shop|Co naprawdę leży na dnie morza: _____|Wszystkie zaginione łyżeczki|Bardzo mokra Żabka
-A new law I would introduce on day one: _____|Meetings only on a trampoline|Naps count as sport|Pierwsza ustawa, którą wprowadzę: _____|Zebrania tylko na trampolinie|Drzemka liczy się jako sport
-The worst thing to find in your shoe: _____|A tiny landlord|Another, smaller shoe|Najgorsze, co można znaleźć w bucie: _____|Malutkiego właściciela mieszkania|Drugi, mniejszy but
-A cocktail named after this evening: _____|Regret on the Rocks|Sofa Sunrise|Koktajl nazwany na cześć tego wieczoru: _____|Żal z lodem|Wschód słońca na kanapie
-What the neighbours think we are doing right now: _____|Training elephants|Moving the same wardrobe again|Co według sąsiadów właśnie robimy: _____|Tresujemy słonie|Znowu przesuwamy tę szafę
-The weather forecast nobody wants: _____|Cloudy with a chance of relatives|Rain, but personal|Prognoza pogody, której nikt nie chce: _____|Zachmurzenie, możliwa rodzina|Deszcz, ale złośliwy
-A bad slogan for a dentist: _____|We will find something|Teeth are optional|Kiepskie hasło reklamowe dentysty: _____|Zawsze coś znajdziemy|Zęby są opcjonalne
-What penguins gossip about: _____|Who wore black and white again|Steve and his pebble|O czym plotkują pingwiny: _____|Kto znowu przyszedł na czarno-biało|O Zbyszku i jego kamyku
-The worst thing to say after the lights go out: _____|I can still see you all|That was the expensive button|Najgorsze, co można powiedzieć, gdy zgaśnie światło: _____|Ja was dalej widzę|To chyba był ten drogi guzik
-The strangest thing to bring to a barbecue: _____|A second barbecue|My lawyer|Najdziwniejsza rzecz, jaką można przynieść na grilla: _____|Drugi grill|Własnego prawnika`;
+const LINES = `I opened the fridge at 3 am and found _____.|my dad, also eating|a light that judges me|Otwieram lodówkę o 3 w nocy, a tam _____.|tata, też głodny|światło i wstyd
+The worst thing to shout on a plane: _____|Who wants to swap seats with the pilot?|I pressed something!|Czego nie krzyczeć w samolocie: _____|Kto się zamieni z pilotem?|Coś nacisnąłem!
+My superpower is _____, but only on Tuesdays.|finding parking|smelling lies|Moja supermoc to _____, ale tylko we wtorki.|znajdowanie miejsca do parkowania|wyczuwanie ściemy
+Grandma has a secret. It is _____.|a motorbike|a second, better family|Babcia ma sekret. Jest nim _____.|motocykl|drugi, lepszy wnuczek
+The dog ate my _____.|tax return|other dog|Pies zjadł mi _____.|PIT|drugiego psa
+A terrible name for a baby: _____|Wi-Fi|Kevin the Second|Fatalne imię dla dziecka: _____|Wifi|Paragon
+A terrible name for a boat: _____|Glug Glug|Probably Fine|Fatalna nazwa dla łodzi: _____|Bul Bul|Jakoś To Będzie
+I was fired because of _____.|a nap in the lift|one small fire|Wyrzucili mnie z pracy przez _____.|drzemkę w windzie|jeden malutki pożar
+The worst pizza topping: _____|toothpaste|the box|Najgorszy dodatek do pizzy: _____|pasta do zębów|karton
+Never go on a first date with _____.|your mum|a calculator|Na pierwszą randkę nie zabieraj _____.|mamy|kalkulatora
+The doctor looked at me and said: "_____"|Wow. Can I take a photo?|Have you tried being someone else?|Lekarz spojrzał na mnie i powiedział: „_____”|O rany. Mogę zrobić zdjęcie?|Proszę usiąść. Albo lepiej nie
+What does my cat do when I leave home? _____|Calls the other cats|Wears my slippers|Co robi mój kot, gdy wychodzę z domu? _____|Dzwoni po kolegów|Chodzi w moich kapciach
+A bad thing to find in your soup: _____|the cook|a tiny swimmer|Niedobrze, gdy w zupie pływa _____.|kucharz|ratownik
+The worst present under the Christmas tree: _____|half a sock|a bill for the tree|Najgorszy prezent pod choinką: _____|pół skarpetki|rachunek za choinkę
+Santa is late because of _____.|a reindeer strike|chimney trouble (his belly)|Mikołaj się spóźnia, bo ma problem. To _____.|strajk reniferów|brzuch w kominie
+My neighbour is loud because he _____.|is teaching a cow to dance|vacuums the vacuum|Sąsiad hałasuje, bo _____.|uczy krowę tańczyć|odkurza odkurzacz
+The last thing I googled: _____|can you return a cat|how to look busy|Ostatnio wpisałem w Google: _____|czy kota można zwrócić|jak wyglądać na zajętego
+If animals could talk, the rudest would be the _____.|goose|cat, in writing|Gdyby zwierzęta mówiły, największym chamem byłaby _____.|gęś|mewa nad morzem
+A bad thing to say to a police officer: _____|Nice costume!|Race you!|Czego nie mówić policjantowi: _____|Fajne przebranie!|Kto pierwszy do ronda?
+A bad thing to say to your boss: _____|Who are you again?|Shhh, I am sleeping|Czego nie mówić szefowi: _____|A pan to kto?|Cicho, śpię
+The new kids' toy nobody should buy: _____|My First Chainsaw|Screaming Bear 3000|Zabawka, której nie kupuj dziecku: _____|Moja Pierwsza Piła|Miś, Który Krzyczy
+A sport for lazy people: _____|sofa diving|remote control throwing|Sport dla leniwych: _____|skoki na kanapę|rzut pilotem
+I would never share my _____.|chips|toothbrush, again|Nigdy z nikim nie podzielę się _____.|frytkami|szczoteczką, już nigdy więcej
+What is under my bed? _____|A sock civilisation|My gym membership|Co jest pod moim łóżkiem? _____|Cywilizacja skarpetek|Karnet na siłownię
+The world will end because of _____.|one wrong button|an angry pigeon|Świat się skończy przez _____.|jeden zły guzik|wkurzonego gołębia
+The worst ice cream flavour: _____|onion|yesterday's fish|Najgorszy smak lodów: _____|cebulowy|wczorajsza ryba
+The worst thing to do in a lift: _____|start a barbecue|sing to a stranger|Najgorsze, co można robić w windzie: _____|rozpalić grilla|śpiewać obcym
+What did the snowman say to the sun? _____|Can we talk about this?|You again|Co powiedział bałwan do słońca? _____|Możemy to obgadać?|O nie, znowu ty
+My phone knows too much about my _____.|midnight snacks|singing|Mój telefon wie za dużo o _____.|moich nocnych przekąskach|moim śpiewaniu
+A reason to run out of a wedding: _____|the soup moved|they put my ex on the cake|Powód, żeby uciec z wesela: _____|rosół się poruszył|wujek wziął mikrofon
+Uncle came to dinner with _____.|a trombone|three ducks and no explanation|Wujek przyszedł na obiad, a z nim _____.|puzon|trzy kaczki, bez wyjaśnień
+A useless app: _____|Is It Monday?|Find My Nose|Bezużyteczna aplikacja: _____|Czy Dziś Poniedziałek|Znajdź Mój Nos
+The worst tattoo: _____|a shopping list|"no refunds"|Najgorszy tatuaż: _____|lista zakupów|„bez zwrotów”
+The robot vacuum ran away with _____.|the toaster|my left shoe|Robot sprzątający uciekł, a z nim _____.|toster|mój lewy but
+How do I get out of washing up? _____|Buy new plates|Pretend to be a plant|Jak wymigać się od zmywania? _____|Kupić nowe talerze|Udawać paprotkę
+Aliens landed and took only _____.|the cheese|Steve. They brought him back|Wylądowali kosmici i zabrali tylko _____.|ser|Zbyszka. Ale oddali
+A strange thing to keep in your pocket: _____|warm soup|a smaller pocket|Dziwna rzecz w kieszeni: _____|ciepły rosół|mniejsza kieszeń
+The gym should have a machine for _____.|lifting crisps|excuses|Na siłowni brakuje maszyny do _____.|podnoszenia chipsów|wymówek
+A warning on my forehead would say: "_____"|Do not wake|May contain cheese|Ostrzeżenie na moim czole: „_____”|Nie budzić|Może zawierać ser
+The teacher cried when I drew _____.|her, honestly|the same horse again|Pani w szkole płakała, gdy narysowałem _____.|ją, bardzo dokładnie|znowu tego konia
+The worst place to fall asleep: _____|a wardrobe in a shop|on the judge|Najgorsze miejsce na drzemkę: _____|szafa w Ikei|ramię obcego w tramwaju
+One rule in my kingdom: _____|No Mondays|Everybody hops|Jedyna zasada w moim królestwie: _____|Zakaz poniedziałków|Wszyscy skaczą
+What does a fish think about all day? _____|Water. No, wait. Water|Legs|O czym cały dzień myśli ryba? _____|Woda. Zaraz. Woda|O nogach
+The worst thing to say on the phone to a stranger: _____|I can see you|Are you my dad?|Najgorsze, co można powiedzieć obcemu przez telefon: _____|Widzę cię|Tato, to ty?
+I would do anything for _____.|a free sample|five more minutes|Zrobię wszystko za _____.|darmową próbkę|pięć minut drzemki
+Tonight's dinner: noodles with _____.|regret|more noodles|Dziś na kolację makaron i _____.|żal|drugi makaron
+My autobiography will be called "_____".|Oops|I Was Told There Would Be Cake|Moja autobiografia: „_____”|Ups|Miało być ciasto
+The thief broke in and only left _____.|a bad review|the house tidier|Złodziej się włamał i zostawił tylko _____.|słabą opinię|porządek`;
 
 /* English fact | truth | three spare fakes | Polish fact | truth | three spare fakes */
 const FACTS = `A group of flamingos is called a _____.|flamboyance|gossip|sunset|balancing act|Stado flamingów to po angielsku „flamboyance”, czyli dosłownie _____.|ekstrawagancja|plotka|zachód słońca|równowaga
@@ -165,18 +181,23 @@ export default function make(api) {
   const base = {
     early: true,
     begin() { this.no = 0; this.t = 1; },
-    ask(phase, secs) { this.phase = phase; this.t = this.T = secs; this.in = new Map; this.draft = new Map; this.notes = new Map; this.r = ++serial; views(); },
+    ask(phase, secs) { this.phase = phase; this.t = this.T = secs; this.in = new Map; this.draft = new Map; this.notes = new Map; this.skips = new Set; this.r = ++serial; views(); },
     who() { return live(); },
     join() { }, leave() { },
     step(dt) {
       if (!live().length) return;                                  // everybody lost the connection: wait for them
-      if (this.phase === 'show') { const a = this.t; this.t -= dt; this.cards.forEach((k, i) => { const m = this.T - this.opens(i); if (a > m && this.t <= m) beep(k.real ? 880 : 420 + i * 40, k.real ? .4 : .15); }); if (this.t <= 0) this.after(); return; }
+      if (this.phase === 'show') { const a = this.t; this.t -= dt; if (this.tell) this.tell(a); else this.cards.forEach((k, i) => { const m = this.T - this.opens(i); if (a > m && this.t <= m) beep(k.real ? 880 : 420 + i * 40, k.real ? .4 : .15); }); if (this.t <= 0) this.after(); return; }
       const w = this.who(); this.t -= dt;
       if (Math.ceil(this.t) <= 5 && Math.ceil(this.t) < Math.ceil(this.t + dt) && this.t > 0) beep(520, .06);
       if (this.t > 0 && !w.every(p => this.in.has(p))) return;
       this.phase === 'write' ? this.written() : this.phase === 'pick' ? this.picked() : this.drawn();
     },
+    /* a silly question can be swapped for another one: half of the players have to ask for it */
+    enough() { return Math.max(1, Math.ceil(this.who().length / 2)); },
     msg(p, m) {
+      if (m.t === 'skip' && this.phase === 'write' && this.again && this.who().includes(p) && !this.in.has(p)) {
+        this.skips.add(p); const n = this.who().filter(q => this.skips.has(q)).length; if (n < this.enough()) return views();
+        beep(300, .15); this.no--; this.after(); return; }
       if (!this.who().includes(p) || this.in.has(p)) return;
       if (this.phase === 'write' && m.t === 'draft') this.draft.set(p, clean(m.x));
       if (this.phase === 'write' && m.t === 'answer') {
@@ -204,7 +225,7 @@ export default function make(api) {
       if (this.phase === 'show') { const n = this.got.get(p); return { v: 'wait', chat: 1, text: n ? tr('+{0} points!', n) : tr('Look at the big screen'), sub: tr('Your points: {0}', p.score) }; }
       if (!this.who().includes(p)) return this.rest(p, hold);
       if (this.in.has(p)) return hold('Got it!', 'Waiting for the others.');
-      if (this.phase === 'write') return { v: 'write', r: this.r, head: this.head(), q: this.question(), sub: tr(this.hint), note: tr(this.notes.get(p) || '') };
+      if (this.phase === 'write') return { v: 'write', r: this.r, head: this.head(), q: this.question(), sub: tr(this.hint), note: tr(this.notes.get(p) || ''), skip: this.again ? [this.who().filter(q => this.skips.has(q)).length, this.enough(), this.skips.has(p) ? 1 : 0] : null };
       if (this.phase === 'pick') return { v: 'choose', r: this.r, head: tr(this.choose), q: this.question(), list: this.cards.map((k, i) => [i, this.label(k), k.by.includes(p) ? 1 : 0]) };
       return hold('Look at the big screen');
     },
@@ -239,23 +260,47 @@ export default function make(api) {
      PUNCHLINE PANIC: finish the sentence, vote for the funniest answer
      ===================================================================== */
   const laugh = {
-    ...base, hint: 'Make it funny. Votes are secret until the end of the round.', choose: 'Which one is the funniest?',
+    ...base, again: true, hint: 'Make it funny. Votes are secret until the end of the round.', choose: 'Which one is the funniest?',
     start() { this.begin(); this.total = opt('laugh', 'rounds'); this.bag = shuffle(rows(LINES)); this.after(); },
-    after() { if (this.no >= this.total) return this.over(); this.no++; const [q, a, b, Q, A, B] = this.bag.pop(); this.q = pair(q, Q); this.spare = shuffle([pair(a, A), pair(b, B)]); this.ask('write', 75); },
+    after() { if (this.no >= this.total) return this.over(); this.no++; if (!this.bag.length) this.bag = shuffle(rows(LINES)); const [q, a, b, Q, A, B] = this.bag.pop(); this.q = pair(q, Q); this.spare = shuffle([pair(a, A), pair(b, B)]); this.ask('write', 75); },
     question() { return word(this.q); },
     label(k) { return word(k.x); },
     written() { this.cards = shuffle(this.fill(this.collect(), this.spare, 3)); this.ask('pick', 40); },
+    /* the result in two steps: first who wrote each answer, then, from the fewest to the most, who voted for it. Points come last,
+       so neither the score line nor the phones give anything away. The cards stay where they were during the vote. */
     picked() {
-      this.count(); this.got = new Map; const top = Math.max(1, ...this.cards.map(k => k.votes.length)), d = double(this);
-      for (const k of this.cards) { k.best = k.votes.length === top; for (const p of k.by) this.give(p, d * (k.votes.length + (k.best ? 1 : 0))); }
-      this.show([...this.cards].sort((a, b) => a.votes.length - b.votes.length));
+      this.count(); this.got = new Map; this.paid = false; const top = Math.max(1, ...this.cards.map(k => k.votes.length)), n = this.cards.length, gap = Math.min(1.1, 7 / n);
+      for (const k of this.cards) k.best = k.votes.length === top;
+      this.cards.forEach((k, i) => k.name = 1 + i * gap); this.turn = 1 + n * gap + 1.6;
+      [...this.cards].sort((a, b) => a.votes.length - b.votes.length).forEach((k, i) => k.vote = this.turn + .8 + i * gap); this.end = this.turn + .8 + n * gap;
+      this.phase = 'show'; this.t = this.T = this.end + 5; this.r = ++serial; views();
+    },
+    tell(was) {
+      const a = this.T - was, b = this.T - this.t; for (const k of this.cards) { if (a < k.name && b >= k.name) beep(480, .15); if (a < k.vote && b >= k.vote) beep(k.best ? 880 : 620, k.best ? .4 : .15); }
+      if (this.paid || (b < this.end && this.t > 0)) return; this.paid = true; const d = double(this);
+      for (const k of this.cards) for (const p of k.by) this.give(p, d * (k.votes.length + (k.best ? 1 : 0))); views();
+    },
+    view(p) { return this.phase === 'show' && !this.paid ? { v: 'wait', chat: 1, text: tr('Look at the big screen') } : base.view.call(this, p); },
+    results(x, y, w, h, cols) {
+      const n = this.cards.length, R = Math.ceil(n / cols), gap = 22, cw = (w - gap * (cols - 1)) / cols, ch = Math.min(230, (h - gap * (R - 1)) / R), top = y + (h - R * ch - gap * (R - 1)) / 2, now = this.T - this.t, bar = ch * .27;
+      this.cards.forEach((k, i) => {
+        const r = i / cols | 0, inRow = r === R - 1 ? n - r * cols : cols, a = x + (w - inRow * cw - (inRow - 1) * gap) / 2 + (i % cols) * (cw + gap), b = top + r * (ch + gap), named = now >= k.name, voted = now >= k.vote, win = k.best && now >= this.end;
+        card(a, b, cw, ch, PAPER, win ? SUN : 0);
+        /* top band: the author, in the author's colour; bottom band: the votes */
+        c.save(); c.beginPath(); c.roundRect(a, b, cw, ch, 24); c.clip(); c.fillStyle = named ? k.by.length ? k.by[0].color : '#cfc6dd' : '#e9e2d6'; c.fillRect(a, b, cw, bar); if (voted) { c.fillStyle = win ? '#fff' : '#efe6d6'; c.fillRect(a, b + ch - bar, cw, bar); } c.restore();
+        para(named ? k.by.length ? k.by.map(p => p.name).join(' + ') : tr('Made up by the computer') : '?', a + cw / 2, b + bar / 2, cw - 40, bar * .9, bar * .66);
+        para(this.label(k), a + cw / 2, b + ch / 2, cw - 40, ch - bar * 2 - 8, 44);
+        if (!voted) return; const lab = tr('Votes: {0}', k.votes.length), s = bar * .5; text(lab, a + 24, b + ch - bar / 2 + 2, s, INK, 'left');
+        c.font = `800 ${s}px ${FONT}`; const l = c.measureText(lab).width + 44; if (k.votes.length) tags(k.votes, a + l + (cw - l - 16) / 2, b + ch - bar / 2, cw - l - 16, s);
+      });
     },
     draw() {
       const { W, H } = size(); backdrop('#ff7a5c', '#ff8a6e');
       /* speech bubble */
       card(80, 120, W - 160, 190, INK); c.fillStyle = INK; c.beginPath(); c.moveTo(180, 300); c.lineTo(260, 300); c.lineTo(170, 356); c.fill(); para(this.question(), W / 2, 215, W - 260, 160, 62, '#fff');
       if (this.phase === 'write') { para(tr('Write your answer on your phone'), W / 2, H * .56, W * .7, 160, 60, xmas() ? '#fff' : INK); text(tr('{0} of {1} done', this.in.size, this.who().length), W / 2, H * .7, 40, xmas() ? '#fff' : INK); }
-      else { const n = this.cards.length; this.grid(60, 376, W - 120, H - 490, n <= 4 ? 2 : n <= 9 ? 3 : 4, '#cfc6dd'); }
+      else { const n = this.cards.length, cols = n <= 4 ? 2 : n <= 9 ? 3 : 4; if (this.phase === 'pick') this.grid(60, 376, W - 120, H - 490, cols, '#cfc6dd');
+        else { this.results(60, 386, W - 120, H - 490, cols); tag(tr(this.T - this.t < this.turn ? 'Who wrote it?' : 'Who got the votes?'), W / 2, 318, 40, SUN); } }
       this.frame();
     }
   };
@@ -275,9 +320,9 @@ export default function make(api) {
     mix(spare, n) { this.cards = [...this.collect(), { x: this.truth, by: [], votes: [], real: true }]; shuffle(this.fill(this.cards, spare, n)); this.ask('pick', 40); }
   };
   const fibs = {
-    ...bluff, hint: 'Fill the gap with a lie that others will believe.', choose: 'Which one is true?',
+    ...bluff, again: true, hint: 'Fill the gap with a lie that others will believe.', choose: 'Which one is true?',
     start() { this.begin(); this.total = opt('fibs', 'rounds'); this.bag = shuffle(rows(FACTS)); this.after(); },
-    after() { if (this.no >= this.total) return this.over(); this.no++; const [q, t, a, b, d, Q, T, A, B, D] = this.bag.pop(); this.q = pair(q, Q); this.truth = pair(t, T); this.spare = shuffle([pair(a, A), pair(b, B), pair(d, D)]); this.ask('write', 75); },
+    after() { if (this.no >= this.total) return this.over(); this.no++; if (!this.bag.length) this.bag = shuffle(rows(FACTS)); const [q, t, a, b, d, Q, T, A, B, D] = this.bag.pop(); this.q = pair(q, Q); this.truth = pair(t, T); this.spare = shuffle([pair(a, A), pair(b, B), pair(d, D)]); this.ask('write', 75); },
     question() { return word(this.q); },
     written() { this.mix(this.spare, 4); },
     picked() { this.score(); },
@@ -305,10 +350,10 @@ export default function make(api) {
     msg(p, m) {
       if (this.phase !== 'draw') return base.msg.call(this, p, m);
       const a = this.art.get(p); if (!a || this.in.has(p)) return;
-      if (m.t === 'clear') { a.lines = []; a.n = 0; } if (m.t === 'done') { if (!a.lines.length) return; this.in.set(p, 1); beep(700, .1); view(p); }
-      if (m.t === 'd' && Array.isArray(m.p) && a.n < 24000) { if (m.s || !a.lines.length) a.lines.push({ c: /^#[0-9a-f]{6}$/.test(m.c) ? m.c : INK, p: [] }); const l = a.lines[a.lines.length - 1]; for (const v of m.p.slice(0, 400)) l.p.push(Math.max(0, Math.min(1, num(v)))); a.n += m.p.length; }
+      if (m.t === 'clear') { a.lines = []; a.n = 0; } if (m.t === 'skip') { this.bag.unshift(a.w); a.w = this.bag.pop(); a.lines = []; a.n = 0; return view(p); } if (m.t === 'done') { if (!a.lines.length) return; this.in.set(p, 1); beep(700, .1); view(p); }
+      if (m.t === 'd' && Array.isArray(m.p) && a.n < 24000) { if (m.s || !a.lines.length) a.lines.push({ c: /^#[0-9a-f]{6}$/.test(m.k) ? m.k : INK, p: [] }); const l = a.lines[a.lines.length - 1]; for (const v of m.p.slice(0, 400)) l.p.push(Math.max(0, Math.min(1, num(v)))); a.n += m.p.length; }
     },
-    view(p) { if (this.phase === 'draw' && this.art.has(p) && !this.in.has(p)) return { v: 'draw', r: this.r, word: word(this.art.get(p).w), done: 1 }; return base.view.call(this, p); },
+    view(p) { if (this.phase === 'draw' && this.art.has(p) && !this.in.has(p)) return { v: 'draw', r: this.r, word: word(this.art.get(p).w), done: 1, skip: 1 }; return base.view.call(this, p); },
     rest(p, hold) { return p === this.now?.p ? hold('This is your drawing!', 'Keep a straight face. You get 2 points for everyone who finds the real title.') : hold('Look at the big screen'); },
     drawn() { this.list = shuffle([...this.art.values()].filter(a => a.lines.length && players.has(a.p.id))).slice(0, 8); this.total = this.list.length; this.after(); },
     after() {

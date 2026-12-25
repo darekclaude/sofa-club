@@ -241,7 +241,10 @@ const want = k => !only.length || only.includes(k);
       await answer(celia, 'A very long answer that goes on and on until the limit of it'); await tv.evaluate(() => { __sofa.GAMES.laugh.t = .6; }); await phase('laugh', 'pick');
       check(await tv.evaluate(() => __sofa.GAMES.laugh.cards.some(k => k.x === 'half a jo')), 'time ran out: the half-typed answer still counts');
       await ana.waitForSelector('text=(yours)'); await shot(tv, 'laugh-pick'); await shot(ana, 'phone-choose'); for (const p of phones) await vote(p);
-      await phase('laugh', 'show'); await tv.waitForTimeout(4200); await shot(tv, 'laugh-show');
+      await phase('laugh', 'show');
+      const at = f => tv.waitForFunction(f => { const g = __sofa.GAMES.laugh; return g.T - g.t > g[f] - .4; }, f, { timeout: 30000 }), pts = () => tv.evaluate(() => [...__sofa.players.values()].reduce((a, p) => a + p.score, 0));
+      await at('turn'); const r1 = await tv.evaluate(() => { const g = __sofa.GAMES.laugh, n = g.T - g.t; return g.cards.every(k => n > k.name) && g.cards.every(k => n < k.vote); }); check(r1 && await pts() === 0 && await ana.isVisible('text=Look at the big screen'), 'results: all authors shown first, no votes or points yet'); await shot(tv, 'laugh-who'); await speak('pl');
+      await tv.waitForFunction(() => __sofa.GAMES.laugh.paid, null, { timeout: 30000 }); await tv.waitForTimeout(200); check(await pts() >= 4, 'then the votes, then the points'); await shot(tv, 'laugh-show'); await speak('en');
       for (let i = 0; i < 2; i++) { await tv.evaluate(() => { __sofa.GAMES.laugh.t = 0; }); await phase('laugh', 'write'); await Promise.all(phones.map((p, k) => answer(p, 'answer ' + k))); await phase('laugh', 'pick'); for (const p of phones) await vote(p); await phase('laugh', 'show'); }
       await tv.waitForSelector('#end:not([hidden])', { timeout: 30000 }); check(true, 'Punchline Panic finished: ' + (await tv.$$eval('#endL li', l => l.map(x => x.textContent))).join(', ')); await goLobby();
     }

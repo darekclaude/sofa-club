@@ -232,6 +232,7 @@ const want = k => !only.length || only.includes(k);
     if (want('edge')) { // must stay last: phones leave here
       await ana.click('.menu button:has-text("Mini Golf 3D")'); await ana.click('text="5"');
       await play('Mini Golf 3D'); await tv.waitForFunction(() => __sofa.state === 'play');
+      await tv.waitForTimeout(500); await shot(tv, 'golf-summer');
       const who = await tv.evaluate(() => __sofa.GAMES.golf.p.name), gone = phones[['Ana', 'Bartek', 'Celia'].indexOf(who)];
       await gone.close(); await tv.waitForFunction(w => __sofa.GAMES.golf.p.name !== w, who, { timeout: 20000 });
       check(true, 'golf: ' + who + ' left during their turn, the next player goes on');
@@ -253,7 +254,7 @@ const want = k => !only.length || only.includes(k);
           g.step(.016); } return { s: __sofa.state, t: document.getElementById('endT').textContent, p: document.getElementById('endS').textContent, best }; });
       check(r.s === 'end', 'alone in Rally: a match against the computer ends: ' + r.t + ' ' + r.p + ', longest rally ' + r.best);
     }
-  } catch (e) { errors.push(e.message); console.log('FAIL', e.message); }
+  } catch (e) { errors.push(e.message); console.log('FAIL', e.message, (e.stack.match(/play\.js:\d+/) || [''])[0]); }
   await browser.close();
   console.log(errors.length ? 'FAILED' : 'ALL PASSED');
   process.exit(errors.length ? 1 : 0);

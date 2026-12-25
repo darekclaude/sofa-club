@@ -12,14 +12,18 @@ const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
 /* api: things the big screen lends to the games (see the call in index.html) */
 export default function make(api) {
+  let scene;
   const { canvas, c, text, pop, beep, send, live, players, finish, record, opt, xmas, views, size } = api;
   const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   gl.shadowMap.enabled = true;
-  gl.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  /* slow graphics chip: step the picture down (fewer pixels, then no shadows) until it runs smoothly */
+  const LEVELS = [1.5, 1, .75, .5]; let level = 0, from = 0, count = 0;
+  const quality = () => { gl.setPixelRatio(Math.min(devicePixelRatio || 1, LEVELS[level])); if (scene) scene.sun.castShadow = level < 2; };
+  function watch(t, gap) { if (gap > 1500 || !from) { from = t + (from ? 0 : 700); count = 0; return; } if (t < from) return; count++;
+    if (t - from < 1500) return; const fps = count / (t - from) * 1000; from = t; count = 0; if (fps < 38 && level < LEVELS.length - 1) { level++; quality(); from = 0; } }
   const fit = () => gl.setSize(innerWidth, innerHeight, false);
   addEventListener('resize', fit); fit();
 
-  let scene;
   function newScene(sky, near, far, span) {
     if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); if (o.isInstancedMesh || o.isLight) o.dispose?.(); });
     scene = new T.Scene(); scene.background = new T.Color(sky); scene.fog = new T.Fog(sky, near, far);
@@ -29,7 +33,7 @@ export default function make(api) {
     Object.assign(sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 1, far: 120 });
     sun.place = (x, z) => { sun.position.set(x + 18, 40, z + 14); sun.target.position.set(x, 0, z); };
     sun.place(0, 0); scene.add(sun, sun.target);
-    scene.sun = sun; return scene;
+    scene.sun = sun; from = 0; quality(); return scene;
   }
   /* flat ground layers: painted in order, never written to the depth buffer, so they cannot flicker */
   let layer = 0;
@@ -59,7 +63,7 @@ export default function make(api) {
     scene.add(g);
   }
   /* smoothing that looks the same on fast and slow screens; tick() once per picture */
-  let fdt = .016, ft = 0; const tick = () => { const t = performance.now(); fdt = Math.min(.1, (t - ft) / 1000); ft = t; }, ease = r => 1 - Math.exp(-fdt * r);
+  let fdt = .016, ft = 0; const tick = () => { const t = performance.now(); watch(t, t - ft); fdt = Math.min(.1, (t - ft) / 1000); ft = t; }, ease = r => 1 - Math.exp(-fdt * r);
   /* a round character that looks towards -z */
   function person(color) {
     const g = new T.Group(), body = new T.Group(), skin = mat(color), dark = mat(INK);

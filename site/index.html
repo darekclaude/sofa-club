@@ -2773,11 +2773,11 @@ function hostApp(){
     for(const f of flakes){f.y+=dt*(.03+f.r*.018);if(f.y>1.02){f.y=-.02;f.x=Math.random()}const x=f.x*sn.width+Math.sin(t/1300+f.s)*14,y=f.y*sn.height;sc.moveTo(x+f.r,y);sc.arc(x,y,f.r,0,7)}sc.fill()}
   let last=performance.now();
   function frame(now){
-    const dt=Math.min(.05,(now-last)/1000);last=now;
+    const real=(now-last)/1000,dt=Math.min(.05,real);last=now;
     for(const p of players.values())p.hop=Math.max(0,p.hop-dt*3);
     if(xmas)snow(dt,now);
     if(state!=='lobby'){
-      if(state==='intro'){const b=Math.ceil(intro);intro-=dt;if(Math.ceil(intro)<b&&b<=4)beep(440);if(intro<=0){state='play';beep(880,.3);views()}}
+      if(state==='intro'){const b=Math.ceil(intro);intro-=Math.min(1,real);if(Math.ceil(intro)<b&&b<=4)beep(440);if(intro<=0){state='play';beep(880,.3);views()}}
       else if(state==='play')game.step(dt);
       c.setTransform(S,0,0,S,0,0);if(game){if(game.d3)c.clearRect(0,0,W,H);game.draw();drawPops(dt)}
       if(state==='intro'){c.fillStyle='#24103fd9';c.fillRect(0,0,W,H);text(game.title,W/2,H*.3,130,'#ffd23f');text(game.how,W/2,H*.47,Math.min(44,W/38),'#fff');text(game.tip,W/2,H*.55,Math.min(36,W/44),'#fff');text(Math.ceil(Math.min(intro,3)),W/2,H*.76,150,'#fff')}

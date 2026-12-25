@@ -1,0 +1,6 @@
+{
+  "name": "sofa-club",
+  "private": true,
+  "scripts": { "test": "node play.js" },
+  "devDependencies": { "aedes": "^0.51.3", "ws": "^8.18.0" }
+}

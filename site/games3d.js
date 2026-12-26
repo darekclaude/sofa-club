@@ -92,7 +92,8 @@ export default function make(api) {
      A swing that comes a little early is kept and played when the ball arrives.
      ===================================================================== */
   const BASE = 12.1, HALF = 4.1, AIM = 3.6;        // AIM: metres from the middle for a full swing to the side
-  const EARLY = .42, LATE = .38;                    // seconds around the perfect moment in which a swing counts
+  const EARLY = .3, LATE = .08;                     // seconds around the perfect moment in which a swing counts; .08 s late = the ball is less than a metre past the player
+  const LAG = .15;                                  // a swing may arrive this much later because of the connection, never more
   const tennis = {
     start() {
       const x = xmas(), s = newScene(x ? 0x27407a : 0x8fdcff, 45, 130, 22); layer = 0;
@@ -142,7 +143,7 @@ export default function make(api) {
     msg(p, m) {
       const o = this.of(p); if (!o) return; o.was = p.id;
       if (m.t === 'pose') { o.yaw = clamp(num(m.y), -2, 2); o.pitch = clamp(num(m.e), -1.2, 1.4); }
-      if (m.t === 'swing') this.swing(o, clamp(num(m.p), 0, 1), clamp(num(m.d), -1, 1), clamp(num(m.l), 0, 450) / 1000);
+      if (m.t === 'swing') this.swing(o, clamp(num(m.p), 0, 1), clamp(num(m.d), -1, 1), clamp(num(m.l) / 1000, 0, LAG));
     },
     /* p = how hard (0 to 1), d = where to (-1 left to 1 right, as the player sees it), lag = how old the swing is */
     swing(o, p, d, lag = 0) {
@@ -150,21 +151,21 @@ export default function make(api) {
       if (this.phase !== 'fly' || this.rec !== o) { o.sw = 1; return; }
       const q = this.shot, off = this.t - lag - q.T2;
       if (off < -EARLY) { o.sw = 1; if (off > -.8) this.say(o, 'Too early'); return; }
-      if (off > LATE) { o.sw = 1; return; }
+      if (off > LATE) { o.sw = 1; if (!q.late) { q.late = 1; this.say(o, 'Too late'); } return; }
       /* swinging to the left starts from the right side of the body, so the player steps to that side of the ball */
       if (Math.abs(d) > .35) { o.hand = d < 0 ? 1 : -1; o.tx = q.cx - .85 * o.s * o.hand; }
       o.queued = { p, d, off };                               // a newer swing replaces an older one: the backswing never counts
       if (this.t > q.T2 - .1) this.play(o);
     },
-    play(o) { const k = o.queued; o.queued = null; if (Math.abs(o.x - this.shot.cx) > 2.4) { o.sw = 1; this.say(o, 'Out of reach'); return; } this.hit(o, k.p, k.d, k.off); },
-    think(r) { const far = Math.abs(this.shot.cx - r.x); r.plan = { off: (Math.random() + Math.random() - 1) * .3, miss: Math.random() < .04 + this.n * .012 + .4 * this.shot.p * Math.min(1, far / 5), p: .15 + Math.random() * .5 }; },
+    play(o) { const k = o.queued; o.queued = null; if (Math.abs(o.x - this.shot.cx) > 2.4) { o.sw = 1; this.say(o, 'Out of reach'); return; } this.t = Math.min(this.t, Math.max(this.shot.T2 - .1, this.shot.T2 + k.off)); /* the ball leaves from where it was met, also when the swing arrived late */ this.hit(o, k.p, k.d, k.off); },
+    think(r) { const far = Math.abs(this.shot.cx - r.x); r.plan = { off: -Math.random() * .2, miss: Math.random() < .04 + this.n * .012 + .4 * this.shot.p * Math.min(1, far / 5), p: .15 + Math.random() * .5 }; },
     at() { return this.shot ? this.pos(this.t) : [this.server.x + .75 * this.server.s, 1.25 + Math.abs(Math.sin(this.t * 3)) * .5, (BASE - .5) * this.server.s]; },
     pos(t) {
       const q = this.shot; if (t < q.T1) return [q.x + q.vx * t, Math.max(.17, q.y + q.vy * t - q.G / 2 * t * t), q.z + q.vz * t];
       const u = t - q.T1; return [q.lx + q.vx * .8 * u, Math.max(.17, q.vb * u - q.G / 2 * u * u), q.lz + q.vz * .72 * u];
     },
     hit(o, p, d, off) {
-      const [x, y0, z] = this.at(), y = Math.max(.5, y0), good = Math.abs(off) < .13, serve = !this.shot;
+      const [x, y0, z] = this.at(), y = Math.max(.5, y0), good = off > -.13 && off < .07, serve = !this.shot;
       const lx = d * o.s * (serve ? 3 : AIM), lz = -o.s * (serve ? 6 + p * 2.5 : 6.3 + p * 4.2);
       const G = 11 + Math.min(16, this.n * .5);                // a long rally gets faster and faster
       let T1 = 1.35 - p * .5 - Math.min(.45, this.n * .018) - (serve ? 0 : good ? .08 : -.1), vy;
@@ -198,7 +199,7 @@ export default function make(api) {
       const q = this.shot, r = this.rec; if (this.t > q.T1 && !q.b) { q.b = 1; beep(260, .06); }
       if (r.queued && this.t > q.T2 - .1) { this.play(r); if (this.rec !== r) return; }
       if (!r.p) { const k = r.plan; if (this.t > q.T2 + k.off && !k.done) { k.done = 1; if (!k.miss) this.swing(r, k.p, Math.random() * 1.6 - .8); else r.sw = 1; if (this.phase !== 'fly' || this.rec !== r) return; } }
-      if (this.t > q.T2 + .6) { const o = this.other(r); this.point(o, this.n === 1 ? 'Ace!' : 'Missed!'); }
+      if (this.t > q.T2 + LATE + LAG) { const o = this.other(r); this.point(o, this.n === 1 ? 'Ace!' : 'Missed!'); }
     },
     draw() {
       tick(); const { W, H } = size(), b = this.at(), k17 = ease(17); this.ball.position.set(...b);
@@ -304,7 +305,7 @@ export default function make(api) {
     next() {
       const n = this.order.length; let k = 0; do { this.cur = (this.cur + 1) % Math.max(1, n); k++; } while (k <= n && (!this.order[this.cur] || !this.order[this.cur].on || this.order[this.cur].golf.done));
       if (k > n) { if (this.order.some(p => p.on)) { this.phase = 'table'; this.wait = 5; for (const p of this.order) { if (!p.golf.done) p.golf.st = this.h.par + 4; p.golf.sum += p.golf.st; } } else this.phase = 'idle'; views(); return; }
-      const p = this.p = this.order[this.cur], q = p.golf; this.phase = 'aim'; this.idleT = 0; this.turnId++; this.turn = 0; this.a = this.aT = 0; this.hold = false; this.used = null;
+      const p = this.p = this.order[this.cur], q = p.golf; this.phase = 'aim'; this.idleT = 0; this.turnId++; this.turn = 0; this.a = this.aT = 0; this.hold = false; this.used = null; this.pull = 0;
       if (this.man) scene.remove(this.man); this.man = this.golfer(p.color);
       this.surf = this.lie(q.x, q.z); this.d = Math.hypot(this.hx - q.x, this.hz - q.z); this.aim = this.aim0 = Math.atan2(this.hx - q.x, -(this.hz - q.z));
       const f = this.f = this.surf === 'sand' ? .7 : this.surf === 'rough' ? .85 : 1; this.putt = this.surf === 'green';
@@ -327,11 +328,11 @@ export default function make(api) {
     msg(p, m) {
       if (p !== this.p || this.phase !== 'aim') return; this.idleT = 0;
       if (m.t === 'aim') { this.turn = Math.sign(num(m.d)); this.turnT = 5; }
-      if (m.t === 'club') { this.hold = !!m.on; this.aT = m.on ? clamp(num(m.a), -200, 260) : 0; }
+      if (m.t === 'club') { this.hold = !!m.on; this.aT = m.on ? clamp(num(m.a), -200, 260) : 0; this.pull = m.on ? clamp(num(m.p), 0, 1) : 0; }
       if (m.t === 'hit') this.hit(clamp(num(m.p), .02, 1), clamp(num(m.d), -1, 1));
     },
     hit(pw, dev) {
-      const p = this.p, q = p.golf, D = pw * this.club.max * this.f, dir = this.aim + dev * (this.putt ? .05 : .2), dx = Math.sin(dir), dz = -Math.cos(dir);
+      const p = this.p, q = p.golf, D = pw * this.club.max * this.f, dir = this.aim + dev * (this.putt ? .04 : .16), dx = Math.sin(dir), dz = -Math.cos(dir);
       q.st++; this.used = pw; this.from = [q.x, q.z]; this.phase = 'fly'; this.t = 0;
       if (this.putt) { const v = Math.sqrt(2 * DRAG.green * D); this.b = { x: q.x, y: 0, z: q.z, vx: dx * v, vy: 0, vz: dz * v, roll: true }; }
       else { const L = this.club.loft * Math.PI / 180, v = Math.sqrt(D * .87 * g / Math.sin(2 * L)); this.b = { x: q.x, y: this.high(q.x, q.z) + .05, z: q.z, vx: dx * v * Math.cos(L), vy: v * Math.sin(L), vz: dz * v * Math.cos(L) }; }
@@ -389,7 +390,7 @@ export default function make(api) {
       text(tr('Wind'), 124, 236, 26, '#fff', 'left'); text(this.gust.toFixed(0) + ' m/s', 124, 270, 34, '#fff', 'left');
       const bw = 620, bx = W / 2 - bw / 2, by = H - 74; c.fillStyle = '#24103fd9'; c.beginPath(); c.roundRect(bx - 16, by - 52, bw + 32, 108, 26); c.fill();
       text(tr('Swing power'), bx, by - 26, 26, '#fff', 'left'); const gr = c.createLinearGradient(bx, 0, bx + bw, 0); gr.addColorStop(0, '#9be564'); gr.addColorStop(.6, '#ffd23f'); gr.addColorStop(1, '#ff5b3d');
-      c.fillStyle = '#ffffff33'; c.fillRect(bx, by, bw, 34); if (this.used != null) { c.fillStyle = gr; c.fillRect(bx, by, bw * this.used, 34); } c.fillStyle = '#fff'; c.fillRect(bx + bw * this.want - 4, by - 10, 8, 54); text(tr('aim for {0}%', Math.round(this.want * 100)), bx + bw, by - 26, 26, '#fff', 'right');
+      c.fillStyle = '#ffffff33'; c.fillRect(bx, by, bw, 34); { const u = this.used ?? this.pull; if (u) { c.fillStyle = gr; c.fillRect(bx, by, bw * u, 34); } } c.fillStyle = '#fff'; c.fillRect(bx + bw * this.want - 4, by - 10, 8, 54); text(tr('aim for {0}%', Math.round(this.want * 100)), bx + bw, by - 26, 26, '#fff', 'right');
       if (this.phase === 'aim' && !this.hold) chip(tr('{0}, hold the button and swing', this.p.name), W / 2, 50, 34); if (this.phase === 'aim' && this.idleT > 45) chip(tr('Skipping in {0}', Math.ceil(60 - this.idleT)), W / 2, H * .3, 40);
       if (this.note) chip(this.note, W / 2, H * .3, 84, '#ffd23f');
       this.map(W - 190, 100, b);

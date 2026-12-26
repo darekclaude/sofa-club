@@ -2657,7 +2657,7 @@ function hostApp(){
 
   /* ---- power-ups, used by Coin Rush and Paint Party; grey ones are bad for you ---- */
   const ITEMS={
-    big:{tag:'bigger',col:'#16a34a'},fast:{tag:'super speed',col:'#1d7afc'},bomb:{tag:'splash',col:'#ff3b3b'},rain:{tag:'paint rain',col:'#7c3aed'},
+    big:{tag:'bigger',col:'#16a34a'},fast:{tag:'super speed',col:'#1d7afc'},bomb:{tag:'splash',col:'#ff3b3b'},rain:{tag:'paint rain',col:'#7c3aed'},mud:{tag:'slow others',col:'#b45309'},
     erase:{tag:'eraser',col:'#e0368c'},ice:{tag:'freeze others',col:'#0891b2'},magnet:{tag:'magnet',col:'#e5383b'},dbl:{tag:'double coins',col:'#16a34a'},clock:{tag:'more time',col:'#7c3aed'},
     small:{tag:'smaller',col:'#6b7280'},slow:{tag:'slow',col:'#6b7280'}};
   /* p.fx: seconds left of each effect; p.size: brush ½, 1, 2 or 4; p.mul: coins ×1, 2 or 4; p.pace: speed */
@@ -2675,7 +2675,7 @@ function hostApp(){
     c.save();c.translate(x,y);c.scale(r/34,r/34);c.strokeStyle=c.fillStyle='#fff';c.lineWidth=6;c.lineCap=c.lineJoin='round';c.beginPath();
     if(q.k==='bomb'){for(let i=0;i<8;i++)circle(Math.cos(i*.785)*21,Math.sin(i*.785)*21,5,'#fff');circle(0,0,12,'#fff')}
     if(q.k==='fast'){for(const a of[-13,3]){c.moveTo(a,-13);c.lineTo(a+12,0);c.lineTo(a,13)}c.stroke()}
-    if(q.k==='slow'){c.arc(3,-3,11,2.4,8.2);c.moveTo(-20,14);c.lineTo(16,14);c.moveTo(-20,14);c.lineTo(-20,2);c.stroke()}
+    if(q.k==='slow'||q.k==='mud'){c.arc(3,-3,11,2.4,8.2);c.moveTo(-20,14);c.lineTo(16,14);c.moveTo(-20,14);c.lineTo(-20,2);c.stroke()}
     if(q.k==='erase'){c.rotate(-.6);c.beginPath();c.roundRect(-20,-10,40,20,5);c.fill();c.fillStyle='#ffc2dd';c.fillRect(2,-7,15,14)}
     if(q.k==='ice'){for(let i=0;i<3;i++){const a=i*1.047,X=Math.cos(a)*20,Y=Math.sin(a)*20;c.moveTo(X,Y);c.lineTo(-X,-Y)}c.stroke()}
     if(q.k==='rain')for(const[a,b]of[[-13,-2],[2,-10],[12,8]]){c.beginPath();c.moveTo(a,b-12);c.lineTo(a+7,b+2);c.arc(a,b+3,7,0,3.1416);c.closePath();c.fill()}
@@ -2737,7 +2737,7 @@ function hostApp(){
     pct(p){return(this.cnt[p.n]||0)/this.grid.length*100},
     step(dt){
       const ps=live();this.t-=dt;this.sp-=dt;
-      if(this.sp<0&&this.items.length<6+ps.length/2){this.sp=1+Math.random()*1.4;const w={big:5,fast:3,bomb:3,rain:2,small:2,slow:2};if(ps.length>1)w.erase=w.ice=2.5;
+      if(this.sp<0&&this.items.length<6+ps.length/2){this.sp=1+Math.random()*1.4;const w={big:5,fast:3,bomb:3,rain:2,small:2,slow:2};if(ps.length>1)w.erase=w.ice=w.mud=2.5;
         this.items.push({k:pickOne(w),x:70+Math.random()*(this.w-140),y:70+Math.random()*(this.h-150),a:0})}
       for(const p of ps)effects(p,dt);
       const was=ps.map(p=>[p.x,p.y]);roll(ps,dt,this.R,0,0,this.w,this.h,this.Z);
@@ -2750,9 +2750,10 @@ function hostApp(){
         finish(()=>[!r.length?tr('Nobody painted'):r.length>1?(this.cnt[r[0].n]===this.cnt[r[1].n]?tr('It is a draw!'):tr('{0} wins!',r[0].name)):tr('You painted {0}%',r[0].score),best?best():tr('Share of the floor'),[...r.map(p=>({name:p.name,color:p.color,v:this.pct(p).toFixed(1)+'%'})),{name:tr('Unpainted'),color:'#cfc6dd',v:Math.max(0,bare).toFixed(1)+'%'}]])}},
     use(p,k,ps){
       const[X,Y]=this.at(p.x,p.y),say=(...t)=>pop(X,Y-60,tr(...t),'#fff'),R=Math.random;send(p,{t:'buzz',ms:k==='bomb'?160:50});
-      if(k==='bomb'){this.dab(p,p.x,p.y,165);for(let i=0;i<16;i++){const a=i/16*6.283+R()*.3,d=165+R()*75;this.dab(p,p.x+Math.cos(a)*d,p.y+Math.sin(a)*d,14+R()*24)}say('SPLASH!');beep(110,.5,'sawtooth',.2);beep(520,.25)}
+      if(k==='bomb'){this.dab(p,p.x,p.y,300);for(let i=0;i<22;i++){const a=i/22*6.283+R()*.25,d=300+R()*130;this.dab(p,p.x+Math.cos(a)*d,p.y+Math.sin(a)*d,24+R()*40)}say('SPLASH!');beep(110,.5,'sawtooth',.2);beep(520,.25)}
       else if(k==='rain'){for(let i=0;i<22;i++)this.dab(p,R()*this.w,R()*this.h,16+R()*34);say('Paint rain!');beep(900,.4)}
       else if(k==='ice'){for(const o of ps)if(o!==p){give(o,'ice');send(o,{t:'buzz',ms:200})}say('Freeze!');beep(1300,.4)}
+      else if(k==='mud'){for(const o of ps)if(o!==p){give(o,'slow');send(o,{t:'buzz',ms:120})}say('Everyone else slows down!');beep(260,.4)}
       else if(k==='big'||k==='small'){p.size=k==='big'?Math.min(4,p.size*2):Math.max(.5,p.size/2);give(p,'size');if(p.size===1)delete p.fx.size;say('Brush {0}',p.size===.5?'½':'×'+p.size);beep(k==='big'?760:220,.25)}
       else{give(p,k);say({fast:'Super speed!',slow:'Slow…',erase:'Eraser!'}[k]);beep(k==='slow'?200:820,.25)}},
     k(){return Math.min((W-60)/this.w,(H-125)/this.h)},
@@ -2784,7 +2785,9 @@ function hostApp(){
     tip:'3 points for the real title, 2 for everyone you fool, 2 to the artist for each right guess',sub:'Drawing bluff, 3 or more',opts:[{k:'time',label:'Drawing time',vals:[[60,'1 min'],[90,'1.5 min'],[120,'2 min']],def:90}]};
   GAMES.tanks={title:'Crumb Patrol',from:'tanks',min:1,how:'Drive toy tanks and guard the cookie jar. Stop every robot vacuum before they empty it!',
     tip:'Biscuit walls break, books do not. Hold your phone sideways: joystick on the left, fire on the right',sub:'Tanks, together, 1 or more',opts:[{k:'levels',label:'Levels',vals:[[1,'1'],[3,'3'],[5,'5']],def:3}]};
-  const FILES={tanks:()=>import('./tanks.js'),'3d':()=>import('./games3d.js'),party:()=>import('./party.js')},loaded={};
+  GAMES.clock={title:'On the Dot',from:'clock',min:2,how:'You get a time, for example 4 seconds. One player starts the clock, everyone stops it on their own phone.',
+    tip:'Nobody can see the clock, so count in your head. The closest one gets 3 points, then 2 and 1',sub:'Sense of time, 2 or more',opts:[ROUNDS]};
+  const FILES={clock:()=>import('./clock.js'),tanks:()=>import('./tanks.js'),'3d':()=>import('./games3d.js'),party:()=>import('./party.js')},loaded={};
   const load=f=>loaded[f]=loaded[f]||FILES[f]().then(m=>{const q=m.default({canvas:$('stage3'),c,text,circle,pop,beep,send,live,players,finish,record,opt,tr,lang:()=>lang,xmas:()=>xmas,views,view,size:()=>({W,H})});for(const k in q)Object.assign(GAMES[k],q[k])}).catch(e=>{delete loaded[f];throw e});
 
   /* any of the languages counts as a correct guess */
@@ -3013,7 +3016,7 @@ function phoneApp(code){
       show(el('h1',{textContent:name}),info,go,rd,box,own);root.classList.add('scroll');let had='';
       upd=m=>{
         info.textContent=m.title+'. '+(m.games?tr('You pick the game below.'):tr('{0} picks the game.',m.capName))+' '+m.need;
-        rd.textContent=tr(m.ready?'✓ Ready (tap to undo)':m.end?'Ready for another':'I’m ready');rd.classList.toggle('on',m.ready);go.hidden=!m.all;
+        rd.textContent=tr(m.ready?'✓ Ready (tap to undo)':'I’m ready');rd.classList.toggle('on',m.ready);go.hidden=!m.all;
         const k=JSON.stringify([m.games,m.g,m.opts]);if(k===had)return;had=k;
         const seg=(vals,cur,f)=>el('div',{className:'seg'},...vals.map(([v,t])=>{const b=el('button',{textContent:t,className:v===cur?'pick':''});b.onclick=()=>f(v);return b}));
         own.replaceChildren(...(m.games?[...m.opts.map(o=>el('div',{},el('p',{textContent:o.label}),seg(o.vals,o.cur,v=>send({t:'opt',k:o.k,v})))),
@@ -3128,6 +3131,11 @@ function phoneApp(code){
     choose(m){
       const head=el('p'),q=el('h1',{className:'long'}),list=el('div',{className:'menu'});show(head,q,list);root.classList.add('scroll');buzz(40);
       upd=m=>{head.textContent=m.head;q.textContent=m.q;list.replaceChildren(...m.list.map(([i,t,own])=>{const b=el('button',{textContent:own?t+' '+tr('(yours)'):t,disabled:!!own});b.onclick=()=>{send({t:'vote',i});buzz(20)};return b}))};upd(m)},
+    /* one big button. For STOP the time is measured here, from the moment the button appears; it is never shown */
+    press(m){
+      const b=el('button',{id:'swing',tx:m.say}),h=el('h1',{textContent:m.head}),t0=performance.now()-(m.e||0);let hit=false;b.style.background=m.on?'#16a34a':'#d6263a';b.style.color='#fff';
+      b.onpointerdown=()=>{if(hit)return;hit=true;send({t:'press',r:m.r,ms:Math.round(performance.now()-t0)});buzz(30);b.disabled=true;setTimeout(()=>{if(b.isConnected){hit=false;b.disabled=false}},1500)};
+      show(h,el('p',{textContent:m.sub}),b);upd=()=>{}},
     wait(m){const h=el('h1'),s=el('p');show(h,s,...(m.chat?[box]:[]));if(m.chat)root.classList.add('scroll');upd=m=>{h.textContent=m.text||tr('Look at the big screen');s.textContent=m.sub||''};upd(m)}
   };
   form();

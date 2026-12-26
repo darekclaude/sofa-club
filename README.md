@@ -11,6 +11,7 @@ Live: https://glistening-cheesecake-95da9b.netlify.app (Netlify; keep this addre
 | `site/index.html` | Big screen, phone controller, 2D games and styles; no build step |
 | `site/games3d.js` | The two 3D games (Tennis, Mini Golf 3D); loaded by the big screen only |
 | `site/tanks.js` | Crumb Patrol, the tank game: maps, rules and drawing; loaded by the big screen only |
+| `site/clock.js` | On the Dot, the timing game; loaded by the big screen only |
 | `site/party.js` | The three party games and all their prompts, English and Polish side by side; loaded by the big screen only |
 | `site/lang.js` | Polish texts for menus, phones and games; the key is the English text |
 | `site/vendor/three.min.js` | three.js 0.188.0 (MIT), the 3D library, bundled into one file with esbuild |
@@ -48,6 +49,7 @@ Each game is an entry in `GAMES` with `title`, `how`, `tip`, `sub`, `start`, `st
 | Coin Rush (co-op) | tilt or on-screen joystick | 1+ |
 | Paint Party | tilt or on-screen joystick | 1+ |
 | Crumb Patrol (tanks, co-op) | joystick and fire button, phone held sideways | 1+ |
+| On the Dot (stop a hidden clock at the given time) | one button; each phone measures its own time | 2+ |
 | Tennis | racket: swing or swipe | 2 at a time, others wait; alone against the computer |
 | Mini Golf 3D | club: hold the button and swing, or pull down and flick up | 1+, in turns |
 | Punchline Panic (funny answers, then a vote) | keyboard and buttons | 2+ |
@@ -87,6 +89,6 @@ Once this repository is linked in Netlify, **every push or merge to `main` publi
 ## Status (2026-12-25)
 
 - Real phones: one phone has connected. Another was asked to log in, so testing stopped; the Netlify project was probably still private then. On 2026-12-25 the live site opened without a login, and two browsers on one Pixel joined. Two separate phones are still to be confirmed.
-- Simulated: all nine games, the lobby, both languages and Christmas mode pass the test.
+- Simulated: all ten games, the lobby, both languages and Christmas mode pass the test.
 - Not yet judged on real phones: speed and power-ups, tennis and golf swing feel, the tank controls, the delay, 3D speed on the laptop, the party games with real people.
 - Owner's test devices: Pixel 9 Pro, Windows laptop with Chrome.

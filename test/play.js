@@ -1,7 +1,7 @@
 // Plays every game with one simulated big screen and three simulated phones,
 // over a private relay on this machine. Needs Playwright with Chromium.
 // Run: cd test && npm install && npm test        (all games)
-//      npm test -- golf tennis                    (only these: lobby lang coins paint tanks tennis golf laugh fibs museum draw reload edge)
+//      npm test -- golf tennis                    (only these: lobby lang coins paint tanks clock tennis golf laugh fibs museum draw reload edge)
 //      SHOTS=/some/folder npm test                (also saves screenshots there)
 const http = require('http'), fs = require('fs'), path = require('path');
 const { WebSocketServer, createWebSocketStream } = require('ws');
@@ -101,8 +101,8 @@ const want = k => !only.length || only.includes(k);
     }
 
     if (want('lang')) {
-      await celia.click('text="Polski"'); await tv.waitForSelector('text="Wszystkie gry"', { state: 'attached' }); await ana.waitForSelector('text="Gram!"');
-      check(await tv.isVisible('text="Gorączka monet"') && await bartek.isVisible('text="Gram!"'), 'Polish from one phone switches the big screen and the other phones');
+      await celia.click('text="Polski"'); await tv.waitForSelector('text="Wszystkie gry"', { state: 'attached' }); await ana.waitForSelector('text="Gotowy"');
+      check(await tv.isVisible('text="Gorączka monet"') && await bartek.isVisible('text="Gotowy"'), 'Polish from one phone switches the big screen and the other phones');
       await shot(tv, 'lobby-pl'); await shot(ana, 'phone-lobby-pl'); await tv.click('#xmas'); await tv.waitForTimeout(300); await shot(tv, 'lobby-pl-xmas'); await tv.click('#xmas');
       await tv.click('#lang'); await ana.waitForSelector('text="I’m ready"'); check(true, 'and back to English from the big screen');
       await play('Coin Rush'); check(await tv.isHidden('#lang') && await ana.isHidden('.foot button'), 'no language button during a game, on the big screen or a phone'); await tv.click('#quit'); await tv.waitForSelector('#lang:visible'); await ana.waitForSelector('.foot button:visible');
@@ -161,9 +161,9 @@ const want = k => !only.length || only.includes(k);
       // rules checked directly: brush sizes and painting over
       const rule = await tv.evaluate(() => { const g = __sofa.GAMES.paint, [a, b] = [...__sofa.players.values()]; g.start(); const n = r => { g.grid.fill(-1); g.cnt = []; g.dab(a, 800, 400, r); return g.cnt[a.n]; };
         const o = [n(36), n(72), n(18)]; n(72); const before = g.cnt[a.n]; g.dab(b, 800, 400, 36); return { o, over: before - g.cnt[a.n] === g.cnt[b.n] }; });
-      const pw = await tv.evaluate(() => { const g = __sofa.GAMES.paint, ps = [...__sofa.players.values()], [a, b] = ps, o = {}; g.start(); g.use(a, 'big', ps); g.use(a, 'big', ps); o.x4 = a.size; g.use(a, 'small', ps); o.x2 = a.size; g.use(b, 'ice', ps); o.ice = a.fx.ice > 0 && !b.fx.ice;
+      const pw = await tv.evaluate(() => { const g = __sofa.GAMES.paint, ps = [...__sofa.players.values()], [a, b] = ps, o = {}; g.start(); g.use(a, 'big', ps); g.use(a, 'big', ps); o.x4 = a.size; g.use(a, 'small', ps); o.x2 = a.size; g.use(b, 'ice', ps); o.ice = a.fx.ice > 0 && !b.fx.ice; delete a.fx.ice; g.use(b, 'mud', ps); o.mud = a.fx.slow > 0 && !b.fx.slow; delete a.fx.slow; g.grid.fill(-1); g.cnt = []; g.use(b, 'bomb', ps); o.splash = Math.round(g.pct(b)); g.grid.fill(-1); g.cnt = [];
         g.dab(b, 800, 400, 60); const n = g.cnt[b.n]; g.dab(null, 800, 400, 40); o.erase = g.cnt[b.n] < n * .7; g.use(a, 'fast', ps); g.use(a, 'slow', ps); o.slow = !a.fx.fast && a.fx.slow > 0; return o; });
-      check(pw.x4 === 4 && pw.x2 === 2 && pw.ice && pw.erase && pw.slow, 'power-ups: ×2 and ×2 make ×4, freeze, eraser, slow ' + JSON.stringify(pw));
+      check(pw.x4 === 4 && pw.x2 === 2 && pw.ice && pw.mud && pw.splash >= 5 && pw.erase && pw.slow, 'power-ups: ×2 and ×2 make ×4, freeze, eraser, slow ' + JSON.stringify(pw));
       check(rule.o[1] > rule.o[0] * 3.5 && rule.o[2] < rule.o[0] / 3 && rule.over, 'big and tiny brush sizes, painting over another colour');
       await goLobby();
     }
@@ -175,7 +175,8 @@ const want = k => !only.length || only.includes(k);
       const pad = await box(ana, '.pad'), mid = [pad.x + pad.width / 2, pad.y + pad.height / 2], me = i => tv.evaluate(i => { const t = [...__sofa.players.values()][i].tank; return { x: t.x, y: t.y, d: t.d, go: t.go }; }, i);
       await ana.mouse.move(...mid); await ana.mouse.down(); const go = [];
       for (const [x, y] of [[50, 0], [0, 50], [-50, 0], [0, -50]]) { await ana.mouse.move(mid[0] + x, mid[1] + y, { steps: 3 }); await tv.waitForTimeout(150); go.push((await me(0)).go); }
-      check(go.join() === '1,2,3,4', 'joystick on an upright phone: up, right, down, left (' + go + ')'); await shot(ana, 'phone-tank-upright'); await ana.mouse.up(); await tv.waitForTimeout(150); check((await me(0)).go === 0, 'letting go stops the tank');
+      check(go.join() === '1,2,3,4', 'joystick on an upright phone: up, right, down, left (' + go + ')'); await shot(ana, 'phone-tank-upright'); await ana.mouse.up(); await tv.waitForTimeout(150); check((await me(0)).go === 0, 'letting go stops the tank'); await tv.waitForTimeout(600); { const q = await me(0); check((q.x - 30) % 60 === 0 && (q.y - 30) % 60 === 0, 'and it rolls to the middle of a full square (' + q.x + ', ' + q.y + ')'); }
+      const stops = await tv.evaluate(() => { const g = __sofa.GAMES.tanks, p = [...__sofa.players.values()][0], keep = g.step; g.step = () => {}; const f = g.foes, sh = g.shots; let bad = 0, moved = 0; for (let i = 0; i < 300; i++) { g.foes = []; g.shots = []; g.phase = 'play'; g.next = 99; g.cookies = 3; const t = p.tank, x = t.x, y = t.y; t.fx.shield = 9; t.go = 1 + (Math.random() * 4 | 0); for (let k = Math.random() * 25 | 0; k >= 0; k--) keep.call(g, 1 / 60); t.go = 0; for (let k = 0; k < 45; k++) keep.call(g, 1 / 60); if ((t.x - 30) % 60 || (t.y - 30) % 60) bad++; if (t.x !== x || t.y !== y) moved++; } g.foes = f; g.shots = sh; g.next = 1; g.step = keep; return { bad, moved }; }); check(!stops.bad && stops.moved > 100, '300 random drives: every stop is on a full square ' + JSON.stringify(stops));
       await bartek.setViewportSize({ width: 915, height: 412 }); await bartek.waitForTimeout(200); const p2 = await box(bartek, '.pad'), m2 = [p2.x + p2.width / 2, p2.y + p2.height / 2];
       await bartek.mouse.move(...m2); await bartek.mouse.down(); await bartek.mouse.move(m2[0] + 50, m2[1], { steps: 3 }); await tv.waitForTimeout(150); check((await me(1)).go === 2, 'phone turned sideways: right is right'); await shot(bartek, 'phone-tank'); await bartek.mouse.up();
       const n0 = await tv.evaluate(() => __sofa.GAMES.tanks.cells.reduce((a, k) => a + (k === 1), 0)); const f = await box(ana, '#fire'); await ana.mouse.move(f.x + f.width / 2, f.y + f.height / 2); await ana.mouse.down(); await tv.waitForFunction(() => __sofa.GAMES.tanks.shots.some(s => !s.foe), null, { timeout: 3000 }); await tv.waitForTimeout(2500); await ana.mouse.up();
@@ -189,9 +190,25 @@ const want = k => !only.length || only.includes(k);
         return { ...out, state: __sofa.state, title: document.getElementById('endT').textContent, sub: document.getElementById('endS').textContent, secs: n / 30 | 0 }; });
       check(r.state === 'end' && r.levels === 5 && !r.stuck && !r.wall, 'Crumb Patrol: all five levels can be played to the end, nobody inside a wall ' + JSON.stringify(r)); await tv.waitForTimeout(200); await shot(tv, 'tanks-end'); await goLobby();
       await bartek.setViewportSize({ width: 412, height: 915 }); await play('Crumb Patrol'); await tv.waitForFunction(() => __sofa.GAMES.tanks.phase === 'play', null, { timeout: 20000 });
+      const alone = await tv.evaluate(() => { const g = __sofa.GAMES.tanks, over = g.over, out = []; for (let i = 0; i < 15; i++) { let end = false; g.over = () => { end = true; }; g.start(); let n = 0; while (!end && n++ < 60000) g.step(1 / 30); out.push(n / 30 | 0); } g.over = over; g.start(); return out.sort((a, b) => a - b); }); check(alone[7] > 25, 'an unguarded jar lasts about ' + alone[7] + ' s (' + alone[0] + ' to ' + alone[14] + ')');
       const l = await tv.evaluate(() => { const g = __sofa.GAMES.tanks; let n = 0; while (__sofa.state === 'play' && n++ < 60000) g.step(1 / 30); return [__sofa.state, g.cookies, n / 30 | 0]; }); check(l[0] === 'end', 'if nobody defends, the vacuums win after ' + l[2] + ' s of play'); await goLobby();
-      const maps = await tv.evaluate(() => { const g = __sofa.GAMES.tanks, bad = []; for (let m = 0; m < 5; m++) { g.no = m; g.total = 5; g.level(); const c = g.cells, seen = new Set, q = [0]; const ok = (i, j) => i >= 0 && j >= 0 && i < 51 && j < 25 && [0, 1, 52, 53].every(k => c[j * 52 + i + k] !== 2 && c[j * 52 + i + k] !== 3); while (q.length) { const v = q.pop(); if (seen.has(v)) continue; const i = v % 52, j = v / 52 | 0; if (!ok(i, j)) continue; seen.add(v); q.push(v + 1, v - 1, v + 52, v - 52); } for (const x of [18, 32, 14, 36, 10, 40, 6, 44]) if (!seen.has(24 * 52 + x)) bad.push([m + 1, x]); } return bad; });
+      const maps = await tv.evaluate(() => { const g = __sofa.GAMES.tanks, bad = []; for (let m = 0; m < 5; m++) { g.no = m; g.total = 5; g.level(); const c = g.cells, seen = new Set, q = [0], ok = (i, j) => i >= 0 && j >= 0 && i < 26 && j < 13 && ![2, 3].includes(c[j * 104 + i * 2]); while (q.length) { const v = q.pop(); if (seen.has(v)) continue; const i = v % 26, j = v / 26 | 0; if (!ok(i, j)) continue; seen.add(v); if (i < 25) q.push(v + 1); if (i) q.push(v - 1); q.push(v + 26, v - 26); } for (const x of [9, 16, 7, 18, 5, 20, 3, 22]) if (!seen.has(12 * 26 + x)) bad.push([m + 1, x]); } return bad; });
       check(!maps.length, 'every start place on every map can be reached ' + JSON.stringify(maps));
+    }
+
+    if (want('clock')) {
+      await play('On the Dot');
+      for (let r = 1; r <= 3; r++) {
+        await tv.waitForFunction(r => { const g = __sofa.GAMES.clock; return g.no === r && g.phase === 'set'; }, r, { timeout: 40000 });
+        const s = await tv.evaluate(() => { const g = __sofa.GAMES.clock; if (g.no === 1) { g.goal = 4; } else g.goal = 1.5; __sofa.speak('en'); return { by: g.by.name, goal: g.goal }; }), first = phones[['Ana', 'Bartek', 'Celia'].indexOf(s.by)];
+        await first.waitForSelector('text="START"'); if (r === 1) { check((await Promise.all(phones.map(p => p.$('text="START"')))).filter(Boolean).length === 1, 'only one player can start the clock'); await shot(tv, 'clock-set'); await shot(first, 'phone-clock-start'); }
+        // every phone taps by its own clock; the last player of round 2 never does
+        const want = [0, .3, -.4], tap = phones.map((p, i) => r === 2 && i === 2 ? null : p.evaluate(async ms => { while (!document.querySelector('#swing') || document.querySelector('#swing').textContent !== 'STOP') await wait(2); const t = performance.now(); while (performance.now() - t < ms) await wait(2); document.querySelector('#swing').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); }, (s.goal + want[i]) * 1000));
+        await first.click('text="START"'); if (r === 1) { await tv.waitForTimeout(1000); await shot(tv, 'clock-run'); await shot(ana, 'phone-clock-stop'); check(!/\d[.,]\d/.test(await ana.textContent('#phone')) , 'the running time is not on the phone'); } await Promise.all(tap);
+        await tv.waitForFunction(() => __sofa.GAMES.clock.paid && __sofa.GAMES.clock.phase === 'show', null, { timeout: 40000 });
+        const res = await tv.evaluate(() => __sofa.GAMES.clock.list.map(q => [q.p.name, q.ms, q.pts])); check(res[0][0] === 'Ana' && res[0][2] === 3 && Math.abs(res[0][1] - s.goal * 1000) < 120 && res[1][0] === 'Bartek' && res[2][0] === 'Celia' && (r === 2 ? res[2][1] === null && res[2][2] === 0 : res[2][2] === 1), 'On the Dot round ' + r + ', target ' + s.goal + ' s: ' + JSON.stringify(res)); if (r === 1) await shot(tv, 'clock-show');
+      }
+      await tv.waitForSelector('#end:not([hidden])', { timeout: 30000 }); check(/Ana wins/.test(await tv.textContent('#endT')), 'On the Dot finished: ' + (await tv.$$eval('#endL li', l => l.map(x => x.textContent))).join(', ')); await goLobby();
     }
 
     if (want('tennis')) {

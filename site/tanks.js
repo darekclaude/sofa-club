@@ -2,6 +2,7 @@
    An original game: own maps, rules, look and sounds. The floor is 26 × 13 tiles of 60 px; walls are kept in cells of half a tile. */
 const INK = '#24103f', CELL = 30, COLS = 52, ROWS = 26, FW = COLS * CELL, FH = ROWS * CELL;
 const R = 26, DX = [0, 0, 1, 0, -1], DY = [0, -1, 0, 1, 0];        // R: half a tank; directions: 1 up, 2 right, 3 down, 4 left
+const TILE = CELL * 2, mid = v => Math.round((v - CELL) / TILE) * TILE + CELL;                       // middle of the nearest full tile
 const EMPTY = 0, BISCUIT = 1, BOOK = 2, MILK = 3, RUG = 4;          // biscuits break, books do not, shots fly over milk, rugs hide you
 const SPEED = 175, SHOT = 560, COOKIES = 3, LAST = { shield: 9, twin: 14 };
 const JAR = { x: FW / 2, y: FH - CELL };
@@ -50,12 +51,19 @@ export default function make(api) {
       /* tanks block each other, but two that already overlap may drive apart */
       return !this.all().some(o => o !== t && Math.abs(o.x - x) < R * 2 && Math.abs(o.y - y) < R * 2 && Math.hypot(o.x - x, o.y - y) < Math.hypot(o.x - t.x, o.y - t.y));
     },
-    /* drive in direction d; while turning, slide onto the half-tile lanes, so gaps are easy to enter */
+    /* drive in direction d; while turning, slide to the middle of the tile, so everybody stays in the same lanes */
     drive(t, d, dist) {
-      t.d = d; const side = DX[d] ? 'y' : 'x', lane = Math.round(t[side] / CELL) * CELL, off = lane - t[side]; let moved = false;
+      t.d = d; const side = DX[d] ? 'y' : 'x', lane = mid(t[side]), off = lane - t[side]; let moved = false;
       if (off) { const o = Math.sign(off) * Math.min(Math.abs(off), dist), x = side === 'x' ? t.x + o : t.x, y = side === 'y' ? t.y + o : t.y; if (this.free(t, x, y)) { t.x = x; t.y = y; moved = true; } }
       for (let s = dist; s > .5; s /= 2) if (this.free(t, t.x + DX[d] * s, t.y + DY[d] * s)) { t.x += DX[d] * s; t.y += DY[d] * s; moved = true; break; }
       if (moved) t.roll += dist; return moved;
+    },
+    /* thumb off the joystick: roll on to the middle of a full tile. Just past one, or with something in the way: back to it */
+    settle(t, dist) {
+      const s = DX[t.d] ? 'x' : 'y', o = DX[t.d] ? 'y' : 'x', way = DX[t.d] + DY[t.d], go = (k, to) => { const v = t[k] + Math.sign(to - t[k]) * Math.min(Math.abs(to - t[k]), dist), x = k === 'x' ? v : t.x, y = k === 'y' ? v : t.y; if (!this.free(t, x, y)) return false; t.x = x; t.y = y; t.roll += dist; return true; };
+      if (t[o] !== mid(t[o])) go(o, mid(t[o])); if (t[s] === mid(t[s])) { t.goal = null; return; }
+      if (t.goal == null) { const back = way * Math.floor((t[s] * way - CELL * way) / TILE) * TILE + CELL, past = Math.abs(t[s] - back); t.goal = past < 9 ? back : back + way * TILE; t.home = back; }
+      if (!go(s, t.goal)) t.goal = t.goal === t.home ? t.home + way * TILE : t.home;
     },
     shoot(t, foe) { this.shots.push({ x: t.x + DX[t.d] * 30, y: t.y + DY[t.d] * 30, d: t.d, by: t, foe, col: foe ? '#6b6478' : t.p.color }); t.kick = 1; if (!foe) beep(330, .07, 'square', .07); },
     burst(x, y, col, n = 10) { for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, v = 40 + Math.random() * 190; this.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 4 + Math.random() * 8, a: 1, col }); } },
@@ -70,7 +78,7 @@ export default function make(api) {
     /* a vacuum mostly heads for the jar, sometimes wanders, and shoots at whatever is in its way */
     plan(f) {
       const dx = JAR.x - f.x, dy = JAR.y - f.y, r = Math.random(); f.think = .7 + Math.random() * 1.8;
-      f.d = r < .58 ? (Math.abs(dx) > Math.abs(dy) * (.5 + Math.random()) ? (dx > 0 ? 2 : 4) : dy > 20 ? 3 : dx > 0 ? 2 : 4) : 1 + (Math.random() * 4 | 0);
+      f.d = r < .4 + this.no * .04 ? (Math.abs(dx) > Math.abs(dy) * (.5 + Math.random()) ? (dx > 0 ? 2 : 4) : dy > 20 ? 3 : dx > 0 ? 2 : 4) : 1 + (Math.random() * 4 | 0);
     },
     hurt(p) {
       const t = p.tank; if (t.fx.shield) return; this.burst(t.x, t.y, p.color, 18); beep(120, .5, 'sawtooth', .16); send(p, { t: 'buzz', ms: 250 }); t.fx = {};
@@ -84,7 +92,7 @@ export default function make(api) {
       for (let left = SHOT * (s.foe ? .72 : 1) * dt; left > 0; left -= 8) {
         const m = Math.min(8, left); s.x += DX[s.d] * m; s.y += DY[s.d] * m;
         if (s.x < 0 || s.y < 0 || s.x > FW || s.y > FH) return true;
-        if (this.atJar(s.x, s.y, 0)) { if (s.foe && this.phase === 'play') { this.cookies--; this.burst(JAR.x, JAR.y - 10, '#c98a2b', 16); this.note(JAR.x, JAR.y - 40, tr('Cookie stolen!'), '#ffd23f'); beep(160, .5, 'sawtooth', .2); for (const p of live()) send(p, { t: 'buzz', ms: 200 }); if (this.cookies <= 0) this.stop('lost', 'The jar is empty!'); } return true; }
+        if ([-14, 14].some(o => this.atJar(s.x + (DX[s.d] ? 0 : o), s.y + (DX[s.d] ? o : 0), 0))) { if (s.foe && this.phase === 'play') { this.cookies--; this.burst(JAR.x, JAR.y - 10, '#c98a2b', 16); this.note(JAR.x, JAR.y - 40, tr('Cookie stolen!'), '#ffd23f'); beep(160, .5, 'sawtooth', .2); for (const p of live()) send(p, { t: 'buzz', ms: 200 }); if (this.cookies <= 0) this.stop('lost', 'The jar is empty!'); } return true; }
         /* two feelers, one at each side, so a shot clears a gap as wide as a tank */
         let hit = false; for (const o of [-14, 14]) { const x = s.x + (DX[s.d] ? 0 : o), y = s.y + (DY[s.d] ? 0 : o), k = this.cell(x, y); if (k === BISCUIT) { this.cells[(y / CELL | 0) * COLS + (x / CELL | 0)] = EMPTY; this.dirty = true; this.burst(x, y, '#e2ad62', 4); hit = true; } else if (k === BOOK) hit = true; }
         if (hit) { if (!s.foe) beep(200, .05, 'square', .06); return true; }
@@ -108,7 +116,7 @@ export default function make(api) {
         const t = p.tank; if (!t) { this.put(p, true); continue; } if (t.out) continue;
         if (t.dead) { const b = Math.ceil(t.dead); t.dead -= dt; if (t.dead <= 0) { this.put(p); view(p); } else if (Math.ceil(t.dead) < b) view(p); continue; }
         for (const k in t.fx) if ((t.fx[k] -= dt) <= 0) delete t.fx[k];
-        t.cool -= dt; t.tap -= dt; t.kick = Math.max(0, t.kick - dt * 6); if (t.go) this.drive(t, t.go, SPEED * dt);
+        t.cool -= dt; t.tap -= dt; t.kick = Math.max(0, t.kick - dt * 6); if (t.go) { t.goal = null; this.drive(t, t.go, SPEED * dt); } else this.settle(t, SPEED * dt);
         if ((t.fire || t.tap > 0) && t.cool <= 0 && this.shots.filter(s => s.by === t).length < (t.fx.twin ? 3 : 1)) { this.shoot(t); t.cool = t.fx.twin ? .16 : .24; t.tap = 0; }
         this.gifts = this.gifts.filter(g => { if (!near(g, t, R + 24)) return true; this.use(p, g.k); return false; });
       }
